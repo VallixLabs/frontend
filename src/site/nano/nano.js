@@ -6,7 +6,12 @@
 // Every cell of the table is a token: the features of a row, then its label (0 for rows to predict).
 // Each block runs attention across the cells of a row, then attention down a column in which every row
 // attends only to the context rows, then an MLP. The label cell of each row to predict is read out as a
-// distribution over 256 bins of the standardised label; quantiles come from that distribution.
+// distribution over 256 bins of the standardised label; quantiles and probabilities come from that distribution.
+//
+// Each column and the label are standardised by the context rows' mean and sd before anything else, so the model
+// sees the same table whatever the units: a positive rescaling and shift of a column changes nothing, and of the
+// label moves the predictions with it. That standardisation runs in float64 here (PyTorch trained in float32),
+// so values such as 10000000.1 and 10000000.2 stay distinct.
 
 let F16;
 function f16Table() {
@@ -106,12 +111,12 @@ export function createNano(manifest, buffer) {
   function logits(rows, labels) {
     const R = rows.length, C = rows[0].length, S = labels.length, Tk = C + 1, N = R * Tk;
     if (S < 2 || S >= R) throw new Error('nano: needs at least 2 context rows and 1 row to predict');
-    const X = rows.map((r) => r.map(Math.fround)), y = labels.map(Math.fround);
+    const X = rows, y = labels;
     let h = new Float32Array(N * E);
     for (let j = 0; j < C; j++) {
       const ctx = X.slice(0, S).map((r) => r[j]);
       const tied = Math.max(...ctx) === Math.min(...ctx);
-      const mu = Math.fround(mean(ctx)), sd = tied ? 1 : Math.fround(std(ctx, mu));
+      const mu = mean(ctx), sd = tied ? 1 : std(ctx, mu);
       for (let r = 0; r < R; r++) {
         const v = tied ? 0 : Math.min(CLIP, Math.max(-CLIP, Math.fround((X[r][j] - mu) / sd)));
         const o = (r * Tk + j) * E;
@@ -119,7 +124,7 @@ export function createNano(manifest, buffer) {
       }
     }
     const tiedY = Math.max(...y) === Math.min(...y);
-    const ym = Math.fround(mean(y)), ys = tiedY ? 1 : Math.fround(std(y, ym));
+    const ym = mean(y), ys = tiedY ? 1 : std(y, ym);
     for (let r = 0; r < R; r++) {
       const v = r < S && !tiedY ? Math.fround((y[r] - ym) / ys) : 0;
       const o = (r * Tk + C) * E;
@@ -160,36 +165,54 @@ export function createNano(manifest, buffer) {
     return { logits: Array.from({ length: Q }, (_, q) => out.subarray(q * NB, (q + 1) * NB)), ym, ys, tied: tiedY };
   }
 
-  // Quantiles of each row to predict, in the label's units (uniform density inside each bin). With
-  // equal context labels there is no scale to standardise by: every quantile is that label.
-  function predict(rows, labels, levels = [0.1, 0.5, 0.9]) {
+  // The predictive distribution of each row to predict, in the label's units. With equal context labels there
+  // is no scale to standardise by, and every row's distribution is a point mass at that label.
+  function distributions(rows, labels) {
     const { logits: lg, ym, ys, tied } = logits(rows, labels);
-    const q = lg.map((l) => {
-      if (tied) return levels.map(() => ym);
-      let mx = -Infinity;
-      for (const v of l) if (v > mx) mx = v;
-      const p = new Float64Array(NB), lo = new Float64Array(NB), hi = new Float64Array(NB);
-      let s = 0;
-      for (let i = 0; i < NB; i++) { p[i] = Math.exp(l[i] - mx); s += p[i]; }
-      for (let i = 0; i < NB; i++) { p[i] /= s; lo[i] = ym + ys * edges[i]; hi[i] = ym + ys * edges[i + 1]; }
-      return invert(p, lo, hi, levels);
-    });
-    return { q, tied };
+    return { tied, rows: lg.map((l) => (tied ? pointMass(ym) : binned(l, ym, ys))) };
   }
 
-  // Inverse CDF of a piecewise-uniform distribution: bin i holds mass p[i] spread evenly over [lo[i], hi[i]].
-  function invert(p, lo, hi, levels) {
-    const cdf = new Float64Array(NB + 1);
-    for (let i = 0; i < NB; i++) cdf[i + 1] = cdf[i] + p[i];
-    return levels.map((lv) => {
-      let j = 1;
-      while (j < NB && cdf[j] < lv) j++;
-      const c0 = cdf[j - 1], c1 = cdf[j], f = Math.min(1, Math.max(0, (lv - c0) / Math.max(c1 - c0, 1e-12)));
-      return lo[j - 1] + f * (hi[j - 1] - lo[j - 1]);
-    });
+  // Bin i holds probability p[i] spread evenly over [e[i], e[i + 1]] (the bin edges in the label's units).
+  function binned(l, ym, ys) {
+    let mx = -Infinity;
+    for (const v of l) if (v > mx) mx = v;
+    const p = new Float64Array(NB), e = new Float64Array(NB + 1), c = new Float64Array(NB + 1);
+    let s = 0;
+    for (let i = 0; i < NB; i++) { p[i] = Math.exp(l[i] - mx); s += p[i]; }
+    for (let i = 0; i < NB; i++) { p[i] /= s; c[i + 1] = c[i] + p[i]; }
+    for (let i = 0; i <= NB; i++) e[i] = ym + ys * edges[i];
+    return {
+      quantile(lv) {
+        let j = 1;
+        while (j < NB && c[j] < lv) j++;
+        const f = Math.min(1, Math.max(0, (lv - c[j - 1]) / Math.max(c[j] - c[j - 1], 1e-12)));
+        return e[j - 1] + f * (e[j] - e[j - 1]);
+      },
+      cdf(x) {
+        if (x <= e[0]) return 0;
+        if (x >= e[NB]) return 1;
+        let j = 0;
+        while (e[j + 1] < x) j++;
+        return c[j] + p[j] * (x - e[j]) / (e[j + 1] - e[j]);
+      },
+    };
+  }
+  const pointMass = (v) => ({ quantile: () => v, cdf: (x) => (x >= v ? 1 : 0) });
+
+  // Quantiles at `levels` of each row to predict.
+  function predict(rows, labels, levels = [0.1, 0.5, 0.9]) {
+    const d = distributions(rows, labels);
+    return { q: d.rows.map((r) => levels.map((lv) => r.quantile(lv))), tied: d.tied };
   }
 
-  return { logits, predict, params: n };
+  return { logits, distributions, predict, params: n };
+}
+
+// The playground's confidence for a row: the model's probability that the true value lies within +-half of
+// its median prediction (research/playground_nano/model.py: confidence).
+export function confidence(dist, half) {
+  const m = dist.quantile(0.5);
+  return dist.cdf(m + half) - dist.cdf(m - half);
 }
 
 export async function loadNano(manifest) {

@@ -8,8 +8,9 @@ import { usePageMeta } from './seo';
  * The playground, ported from the Claude Design file `Playground.dc.html`: a small table whose first two rows
  * are labelled context; Predict fills in the rest. The model is a 0.85M-parameter nanoTabPFN trained only on
  * synthetic tables (research/playground_nano), run in the browser by nano/nano.js; its weights (1.7 MB, fp16)
- * load when the page opens. Each prediction is the median of the model's predictive distribution, shown with its
- * 50% interval (25th to 75th percentile), all clamped to the page's label range 1–10.
+ * load when the page opens. Cells take any number to one decimal. Each prediction is the median of the model's
+ * predictive distribution, unclamped, shown with a confidence: the model's probability that the true value lies
+ * within ± half the gap between the two context labels of that median.
  */
 
 const mono = "'Geist Mono', ui-monospace, monospace";
@@ -22,42 +23,58 @@ const NAMES = ['Feature A', 'Feature B', 'Feature C', 'Feature D', 'Feature E'];
 const MAX = 5; // rows and columns
 const TICKS = 14, TICK_MS = 45; // the "Predicting…" scramble (the model itself takes tens of milliseconds)
 
-// A row's prediction: the median and the 50% interval (25th and 75th percentiles) of the model's distribution.
-type Pred = { y: number; lo: number; hi: number };
+// A row's prediction: the median of the model's distribution, and its confidence, the model's probability that
+// the true value lies within ±half of it (null with equal context labels: no spread to measure it by).
+type Pred = { y: number; conf: number | null; half: number };
+// The confidence band, as a share of the gap between the two context labels. Calibrated on held-out synthetic
+// tables (research/playground_nano/eval.py): the model's mean confidence 36.7%, labels inside 35.8%.
+const BAND = 0.5;
 
 // The model, loaded once per visit; a failed load is forgotten so the next Predict tries again.
-let nanoP: Promise<Nano> | null = null;
-function getNano(): Promise<Nano> {
+let nanoP: Promise<{ nano: Nano; confidence: typeof import('./nano/nano.js').confidence }> | null = null;
+function getNano() {
   nanoP ??= Promise.all([import('./nano/nano.js'), import('./data/playground-nano.json')])
-    .then(([N, m]) => N.loadNano(m.default as NanoManifest))
+    .then(([N, m]) => N.loadNano(m.default as NanoManifest).then((nano) => ({ nano, confidence: N.confidence })))
     .catch((e) => { nanoP = null; throw e; });
   return nanoP;
 }
 
-// Context rows keep their labels; every other row gets the model's prediction, clamped to the page's label range
-// 1–10. Clamping never moves the median away from a true label inside the range, and an interval keeps every
-// true label it covered. (Restricting the distribution to 1–10 instead gave sharper intervals that covered too
-// little in research/playground_nano/eval.py.)
-const clamp = (v: number) => Math.min(10, Math.max(1, v));
-function predictTable(nano: Nano, grid: number[][], labels: number[]): Pred[] {
-  const { q } = nano.predict(grid, labels, [0.25, 0.5, 0.75]);
-  return grid.map((_, i) => (i < 2 ? { y: labels[i], lo: labels[i], hi: labels[i] } : { y: clamp(q[i - 2][1]), lo: clamp(q[i - 2][0]), hi: clamp(q[i - 2][2]) }));
+// Context rows keep their labels; every other row gets the model's median and confidence, unclamped.
+function predictTable({ nano, confidence }: Awaited<ReturnType<typeof getNano>>, grid: number[][], labels: number[]): Pred[] {
+  const { tied, rows } = nano.distributions(grid, labels);
+  const half = BAND * Math.abs(labels[0] - labels[1]);
+  return grid.map((_, i) => {
+    if (i < 2) return { y: labels[i], conf: null, half };
+    const d = rows[i - 2];
+    return { y: d.quantile(0.5), conf: tied ? null : confidence(d, half), half };
+  });
 }
 
 const rand1to10 = () => Math.round((1 + Math.random() * 9) * 10) / 10;
-const round1 = (v: number) => Math.round(v * 10) / 10;
-// What a cell accepts while typing: digits and one decimal point, at most 4 characters.
-const sanitize = (s: string) => s.replace(',', '.').replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 4);
-const selectAll = (e: FocusEvent<HTMLInputElement>) => { const t = e.target; setTimeout(() => t.select(), 0); };
+const round1 = (v: number) => Math.round(v * 10) / 10 + 0; // + 0: no "-0.0"
+const fmt = (v: number) => round1(v).toFixed(1);
+const INT_DIGITS = 7;
+// What a cell accepts while typing: an optional minus sign, up to 7 digits and one decimal.
+const sanitize = (s: string) => {
+  const t = s.replace(',', '.').replace(/[^0-9.-]/g, '');
+  const [int, ...dec] = t.replace(/-/g, '').split('.');
+  return (t.startsWith('-') ? '-' : '') + int.slice(0, INT_DIGITS) + (dec.length ? '.' + dec.join('').slice(0, 1) : '');
+};
+// Select a cell's text on focus. select() also focuses, so only while the cell still has focus: otherwise a late
+// timer pulls focus back from the next cell and its typing lands here.
+const selectAll = (e: FocusEvent<HTMLInputElement>) => { const t = e.target; setTimeout(() => { if (document.activeElement === t) t.select(); }, 0); };
+// A smaller font for numbers longer than `chars` characters, so they stay readable in their cell.
+const fit = (text: string, size: number, chars: number) => (text.length > chars ? Math.max(11, (size * chars) / text.length) : size);
 
-/** A 1–10 number typed into a cell: applied as soon as it is valid, clamped into range on blur or Enter. */
-function NumIn({ value, draft, label, size, onDraft, onCommit }: {
-  value: number; draft: string | undefined; label: string; size: number; onDraft: (s: string) => void; onCommit: () => void;
+/** A number typed into a cell: applied as soon as it parses, rounded to one decimal. */
+function NumIn({ value, draft, label, size, chars, onDraft, onCommit }: {
+  value: number; draft: string | undefined; label: string; size: number; chars: number; onDraft: (s: string) => void; onCommit: () => void;
 }) {
+  const text = draft ?? fmt(value);
   return (
     <input type="text" inputMode="decimal" autoComplete="off" spellCheck={false} className="vx-pg-in" aria-label={label}
-      value={draft ?? value.toFixed(1)} onChange={(e) => onDraft(e.target.value)} onBlur={onCommit}
-      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onFocus={selectAll} style={{ fontSize: size }} />
+      value={text} onChange={(e) => onDraft(e.target.value)} onBlur={onCommit}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onFocus={selectAll} style={{ fontSize: fit(text, size, chars) }} />
   );
 }
 
@@ -67,7 +84,6 @@ export default function Playground() {
   usePageMeta('/playground');
   const [grid, setGrid] = useState(() => INIT.map((r) => r.slice()));
   const [labels, setLabels] = useState(INIT_LABELS);
-  const [prev, setPrev] = useState<number[] | null>(null);
   const [shown, setShown] = useState<Pred[] | null>(null);
   const [running, setRunning] = useState(false);
   const [stale, setStale] = useState(false);
@@ -112,12 +128,12 @@ export default function Playground() {
     const t = sanitize(raw);
     setDrafts((d) => ({ ...d, [k]: t }));
     const nv = parseFloat(t);
-    if (isFinite(nv) && nv >= 1 && nv <= 10) apply(k, round1(nv));
+    if (isFinite(nv)) apply(k, round1(nv));
   };
   const finish = (k: string) => {
     const t = drafts[k]; if (t == null) return;
     const nv = parseFloat(t);
-    if (isFinite(nv)) apply(k, round1(Math.min(10, Math.max(1, nv))));
+    if (isFinite(nv)) apply(k, round1(nv));
     setDrafts((d) => { const c = { ...d }; delete c[k]; return c; });
   };
 
@@ -125,7 +141,6 @@ export default function Playground() {
   const runPredict = () => {
     if (running) return;
     const g = grid, lb = labels;
-    setPrev(shown ? shown.map((p) => p.y) : null);
     setRunning(true); setStale(false); setTick(0); setLoadFailed(false);
     let k = 0, target: Pred[] | null = null, failed = false;
     getNano().then((nano) => { target = predictTable(nano, g, lb); }).catch((e) => { console.error(e); failed = true; });
@@ -140,7 +155,7 @@ export default function Playground() {
 
   const reset = () => {
     clearInterval(iv.current);
-    setGrid(INIT.map((r) => r.slice())); setLabels(INIT_LABELS); setPrev(null); setShown(null); setRunning(false); setStale(false); setDrafts({});
+    setGrid(INIT.map((r) => r.slice())); setLabels(INIT_LABELS); setShown(null); setRunning(false); setStale(false); setDrafts({});
     setTiedShown(false); setLoadFailed(false);
   };
 
@@ -152,6 +167,12 @@ export default function Playground() {
   const cellSize = narrow ? 19 : 24;
   const stick: CSSProperties = { position: 'sticky', right: 0, zIndex: 1 };
   const predictLabel = running ? 'Predicting…' : stale ? 'Predict again' : shown ? 'Predicted' : 'Predict';
+  // cell shading: a value's place between its column's smallest and largest
+  const colLo = grid[0].map((_, j) => Math.min(...grid.map((r) => r[j]))), colHi = grid[0].map((_, j) => Math.max(...grid.map((r) => r[j])));
+  const shade = (v: number, j: number) => (colHi[j] > colLo[j] ? (v - colLo[j]) / (colHi[j] - colLo[j]) : 0.5);
+  // the "Predicting…" scramble: numbers around the context labels
+  const lo = Math.min(labels[0], labels[1]), gap = Math.abs(labels[0] - labels[1]) || Math.max(1, Math.abs(lo) / 10);
+  const scramble = (i: number) => fmt(lo - gap / 2 + (((tick * 37 + i * 53) % 90) / 89) * 2 * gap);
 
   return (
     <div style={{ fontFamily: "'Source Sans 3', system-ui, sans-serif", color: '#141414', background: '#f6f5f2', minHeight: '100vh' }}>
@@ -198,19 +219,20 @@ export default function Playground() {
                         style={{ visibility: m > 1 && j === m - 1 ? 'visible' : 'hidden' }}>×</button>
                     </div>
                   ))}
-                  <div style={{ ...stick, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: narrow ? '10px 12px' : '10px 16px', background: '#141414', color: '#f6f5f2', ...label, fontSize: 11, letterSpacing: '.1em' }}><span>Prediction</span>{!narrow && <span style={{ color: '#8f8b84' }}>50% range</span>}</div>
+                  <div style={{ ...stick, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: narrow ? '10px 12px' : '10px 16px', background: '#141414', color: '#f6f5f2', ...label, fontSize: 11, letterSpacing: '.1em' }}><span>Prediction</span></div>
                 </div>
 
                 {grid.map((r, i) => {
                   const context = i < 2;
                   const sp = shown && shown[i];
-                  const d = sp && prev && prev.length === n && !running ? sp.y - prev[i] : 0;
                   const scr = running && !context;
-                  const pred = scr ? (1 + ((tick * 37 + i * 53) % 90) / 10).toFixed(1) : sp ? sp.y.toFixed(1) : '—';
-                  const range = scr || !sp ? '' : `${sp.lo.toFixed(1)}–${sp.hi.toFixed(1)}`;
-                  // the interval on a 1–10 track
-                  const at = (v: number) => Math.min(100, Math.max(0, ((v - 1) / 9) * 100));
-                  const delta = context ? '' : scr ? 'Running' : !sp ? 'Press predict' : stale ? 'Outdated' : Math.abs(d) < 0.05 ? '' : (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1);
+                  const pred = scr ? scramble(i) : sp ? fmt(sp.y) : '—';
+                  const conf = scr || !sp ? '' : sp.conf == null ? '—' : Math.round(sp.conf * 100) + '%';
+                  const confW = scr ? Math.round((tick / TICKS) * 100) : sp && sp.conf != null ? sp.conf * 100 : 0;
+                  const confTitle = sp && !scr
+                    ? sp.conf == null ? 'Both context labels are equal, so there is no spread to measure confidence by.'
+                      : `Confidence ${conf}: the model's probability that the true value is within ±${fmt(sp.half)} of ${pred} (half the gap between the two context labels).`
+                    : "Confidence: the model's probability that the true value is within ± half the gap between the two context labels.";
                   return (
                     <div key={i} className="vx-pg-row" style={{ display: 'grid', gridTemplateColumns: gridCols, borderBottom: i === 1 ? '1.5px solid #141414' : '1px solid #dcdad4' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '6px 4px', fontFamily: mono, fontSize: 11, color: '#8f8b84' }}>
@@ -220,8 +242,8 @@ export default function Playground() {
                           style={{ visibility: !context && n > 3 ? 'visible' : 'hidden' }}>×</button>
                       </div>
                       {r.map((v, j) => (
-                        <div key={j} style={{ display: 'flex', alignItems: 'center', padding: narrow ? '10px 6px' : '10px 14px', borderLeft: '1px solid #e3e1dc', background: context ? `rgba(20,20,20,${(0.02 + v * 0.008).toFixed(3)})` : `rgba(20,20,20,${(0.012 + v * 0.011).toFixed(3)})`, transition: 'background .2s' }}>
-                          <NumIn value={v} draft={drafts[`${i}-${j}`]} label={`${NAMES[j]}, row ${i + 1}`} size={cellSize}
+                        <div key={j} style={{ display: 'flex', alignItems: 'center', padding: narrow ? '10px 6px' : '10px 14px', borderLeft: '1px solid #e3e1dc', background: context ? `rgba(20,20,20,${(0.028 + shade(v, j) * 0.072).toFixed(3)})` : `rgba(20,20,20,${(0.023 + shade(v, j) * 0.099).toFixed(3)})`, transition: 'background .2s' }}>
+                          <NumIn value={v} draft={drafts[`${i}-${j}`]} label={`${NAMES[j]}, row ${i + 1}`} size={cellSize} chars={narrow ? 4 : 8}
                             onDraft={(t) => draft(`${i}-${j}`, t)} onCommit={() => finish(`${i}-${j}`)} />
                         </div>
                       ))}
@@ -230,22 +252,18 @@ export default function Playground() {
                           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
                             <span style={{ ...label, fontSize: 9.5, letterSpacing: '.1em', color: '#6c6963' }}>Context label</span>
                           </div>
-                          <NumIn value={labels[i]} draft={drafts['L' + i]} label={`Context label, row ${i + 1}`} size={narrow ? 19 : 22}
+                          <NumIn value={labels[i]} draft={drafts['L' + i]} label={`Context label, row ${i + 1}`} size={narrow ? 19 : 22} chars={tiny ? 7 : narrow ? 8 : 11}
                             onDraft={(t) => draft('L' + i, t)} onCommit={() => finish('L' + i)} />
                         </div>
                       ) : (
                         <div style={{ ...stick, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 7, padding: narrow ? '10px 12px' : '10px 16px', borderLeft: '1.5px solid #141414', background: stale && !running ? '#f3f2ee' : '#ecebe6', color: stale && !running ? 'rgba(20,20,20,.45)' : undefined, transition: 'background .3s, color .3s' }}>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '2px 8px' }}>
-                            <span style={{ ...big, fontSize: narrow ? 22 : 26 }}>{pred}</span>
-                            <span style={{ ...label, fontSize: 10, letterSpacing: '.08em', color: '#6c6963' }}>{delta}</span>
-                          </div>
-                          <div title="50% interval: the model expects the value inside it as often as outside (25th to 75th percentile)" style={{ display: 'flex', alignItems: 'center', gap: narrow ? 6 : 8, ...label, fontSize: 10, letterSpacing: '.08em', color: '#6c6963' }}>
-                            {!narrow && <span>50%</span>}
-                            <div style={{ position: 'relative', flex: 1, minWidth: 16, height: 4, background: '#d6d4ce' }}>
-                              {scr ? <div style={{ height: 4, width: Math.round((tick / TICKS) * 100) + '%', background: '#141414', transition: 'width .35s cubic-bezier(.2,.7,.2,1)' }} />
-                                : sp ? <div style={{ position: 'absolute', top: 0, height: 4, left: at(sp.lo) + '%', width: Math.max(1.5, at(sp.hi) - at(sp.lo)) + '%', background: '#141414', transition: 'left .35s cubic-bezier(.2,.7,.2,1), width .35s cubic-bezier(.2,.7,.2,1)' }} /> : null}
+                          <span style={{ ...big, fontSize: fit(pred, narrow ? 22 : 26, tiny ? 7 : narrow ? 8 : 11), whiteSpace: 'nowrap' }}>{pred}</span>
+                          <div title={confTitle} style={{ display: 'flex', alignItems: 'center', gap: narrow ? 6 : 8, ...label, fontSize: 10, letterSpacing: '.08em', color: '#6c6963' }}>
+                            <span>Conf.</span>
+                            <div style={{ flex: 1, minWidth: 16, height: 4, background: '#d6d4ce' }}>
+                              <div style={{ height: 4, width: confW + '%', background: '#141414', transition: 'width .35s cubic-bezier(.2,.7,.2,1)' }} />
                             </div>
-                            <span style={{ color: '#141414', minWidth: '3ch', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', letterSpacing: 0 }}>{range}</span>
+                            <span style={{ color: '#141414', minWidth: '3ch', textAlign: 'right', fontVariantNumeric: 'tabular-nums', letterSpacing: 0 }}>{conf}</span>
                           </div>
                         </div>
                       )}
@@ -257,8 +275,8 @@ export default function Playground() {
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px 24px' }}>
               <div style={{ flex: '1 1 320px', maxWidth: '62ch', fontSize: 13.5, lineHeight: 1.5, color: '#6c6963' }}>
                 {loadFailed && <p style={{ margin: '0 0 8px', color: '#141414' }}>The model could not be loaded. Check your connection and press Predict to try again.</p>}
-                {tiedShown && shown && <p style={{ margin: '0 0 8px', color: '#141414' }}>Both context labels are equal, so the model has no spread to scale by and predicts that value for every row.</p>}
-                <p style={{ margin: 0 }}>The first two rows are context: type their features and labels, then press Predict. The model learns from them and predicts each row below, with a 50% interval (the value is as likely inside it as outside). Up to 5 rows × 5 columns, values 1 to 10. The model is a 0.85M-parameter transformer trained only on synthetic tables, running in your browser.</p>
+                {tiedShown && shown && <p style={{ margin: '0 0 8px', color: '#141414' }}>Both context labels are equal, so the model has no spread to scale by: it predicts that value for every row, with no confidence.</p>}
+                <p style={{ margin: 0 }}>The first two rows are context: type their features and labels, then press Predict. Any numbers work, to one decimal. The model learns from them and predicts each row below. Its confidence is its own probability that the true value lies within ± half the gap between the two context labels. Up to 5 rows × 5 columns. The model is a 0.85M-parameter transformer trained only on synthetic tables, running in your browser.</p>
               </div>
               <button type="button" onClick={runPredict} className="vx-pg-btn vx-pg-predict"
                 style={{ cursor: 'pointer', gap: 9, padding: '12px 24px', fontWeight: 600, boxShadow: stale || !shown ? '0 0 0 4px rgba(20,20,20,.14)' : 'none' }}>
