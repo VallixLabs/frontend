@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/seo-pages.mjs",
+    "build": "tsc -b && node scripts/nano-parity.mjs && vite build && node scripts/seo-pages.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },
