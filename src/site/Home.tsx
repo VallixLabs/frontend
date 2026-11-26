@@ -1,4 +1,6 @@
 import { createRef, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
+
 import { Arrow, SiteFooter, SiteHeader } from './Chrome';
 import { usePageMeta } from './seo';
 import { LogoGridPaths } from './Logo';
@@ -255,10 +257,10 @@ export default function Home() {
           <p style={{ margin: '14px 0 0', maxWidth: '34em', fontSize: 'clamp(16px, 4.2vw, 18px)', lineHeight: 1.5, color: '#3e3c38', textWrap: 'balance' }}>A lab for task-specific, scale-adaptive, fast-inference<br className="vx-br" /> Tabular foundation models that build themselves.</p>
           <p style={{ margin: '8px 0 0', maxWidth: '34em', fontSize: 'clamp(14.5px, 3.8vw, 16px)', lineHeight: 1.55, color: '#6c6963', textWrap: 'balance' }}>Get your own tabular foundation model in a few clicks, and<br className="vx-br" /> predict without limits.</p>
           <div style={{ display: 'flex', justifyContent: 'center', marginTop: 20 }}>
-            <a href="#access" className="vx-btn-dark" style={{ display: 'flex', alignItems: 'center', gap: 22, padding: '10px 12px 10px 18px', borderRadius: 999, fontSize: 14.5, fontWeight: 500 }}>
+            <Link to="/login" className="vx-btn-dark" style={{ display: 'flex', alignItems: 'center', gap: 22, padding: '10px 12px 10px 18px', borderRadius: 999, fontSize: 14.5, fontWeight: 500 }}>
               <span>Get access</span>
               <Arrow />
-            </a>
+            </Link>
           </div>
         </div>
         <div ref={heroRef} style={{ position: 'relative', flex: '1 1 0', minHeight: 220, width: '100%', maxWidth: 1400, margin: '14px auto 0' }} />
@@ -334,10 +336,10 @@ export default function Home() {
               <div style={eyebrow}><span>The ecosystem</span></div>
               <h3 style={h3Style}>Tvarita</h3>
               <p style={bodyP}>Tvarita serves any tabular foundation model, TabPFN, TabICL, Kumo and Valli, at up to 20× the throughput of their reference implementations.</p>
-              <a href="#access" className="vx-btn-dark" style={{ display: 'inline-flex', alignItems: 'center', gap: 18, marginTop: 22, padding: '9px 11px 9px 16px', borderRadius: 999, fontSize: 14, fontWeight: 500 }}>
+              <Link to="/login" className="vx-btn-dark" style={{ display: 'inline-flex', alignItems: 'center', gap: 18, marginTop: 22, padding: '9px 11px 9px 16px', borderRadius: 999, fontSize: 14, fontWeight: 500 }}>
                 <span>Get access</span>
                 <Arrow />
-              </a>
+              </Link>
             </div>
           </div>
 

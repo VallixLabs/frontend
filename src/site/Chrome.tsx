@@ -63,10 +63,10 @@ export function SiteHeader({ page, logoRef }: { page: Page; logoRef?: Ref<HTMLAn
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 'clamp(8px, 2vw, 22px)' }}>
           <Link to="/playground" className="vx-nav-extra vx-link" style={{ fontSize: 14, fontWeight: 500, ...(page === 'playground' ? current : {}) }}>Playground</Link>
-          <ToSection hash="access" home={home} className="vx-btn-dark vx-header-cta" style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '7px 9px 7px 15px', borderRadius: 999, fontSize: 14, fontWeight: 500 }}>
+          <Link to="/login" className="vx-btn-dark vx-header-cta" style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '7px 9px 7px 15px', borderRadius: 999, fontSize: 14, fontWeight: 500 }}>
             <span>Get access</span>
             <Arrow />
-          </ToSection>
+          </Link>
           <button type="button" className="vx-menu-btn" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="vx-menu" onClick={() => setOpen((o) => !o)}>
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
               {open ? <path d="M5 5l10 10M15 5L5 15" /> : <path d="M3 7h14M3 13h14" />}

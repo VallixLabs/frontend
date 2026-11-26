@@ -17,6 +17,11 @@
       "title": "Who we are | Vallix Labs",
       "description": "Vallix Labs grew out of P² Lab at IIT Roorkee. Our timeline, founders, advisors and mentors."
     },
+    "/login": {
+      "title": "Sign in | Vallix Labs",
+      "description": "Sign in to Vallix Labs.",
+      "noindex": true
+    },
     "/workbench": {
       "title": "Sign in | Vallix Labs",
       "description": "Sign in to Vallix Labs.",

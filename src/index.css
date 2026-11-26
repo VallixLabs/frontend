@@ -87,3 +87,55 @@ input::placeholder { color: #8f8b84; }
 /* Landing "For business" on phones: the one industry shown slides in when it changes. */
 .vx-biz-in { animation: vxBizIn .55s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes vxBizIn { from { opacity: 0; transform: translateX(18px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* Sign-in page (design: Login.dc.html): the art panel on the left, the form on the right; one column below 881px. */
+.vx-login { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; font-family: 'Source Sans 3', system-ui, sans-serif; color: #141414; background: #f6f5f2; }
+.vx-art { position: sticky; top: 0; height: 100vh; height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px; padding: 30px clamp(28px, 4vw, 56px) 28px; background: #efeee9; border-right: 1px solid #e3e1dc; overflow: hidden; }
+.vx-art-body { display: flex; flex-direction: column; gap: 30px; margin: auto 0; }
+.vx-art-body h2 { margin: 0; max-width: 17ch; font-size: clamp(30px, 3vw, 46px); line-height: 1.06; font-weight: 500; letter-spacing: -0.035em; text-wrap: balance; }
+/* 700 × 480 drawing; on short screens it shrinks so the heading, drawing and footer line still fit. */
+.vx-art-canvas { width: min(100%, 760px, calc((100vh - 330px) * 1.458)); aspect-ratio: 700 / 480; }
+.vx-art-foot { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #6c6963; font-weight: 600; }
+.vx-login-main { display: flex; flex-direction: column; min-width: 0; padding: 28px clamp(20px, 4vw, 56px); }
+.vx-login-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 500; color: #141414; transition: color .2s; }
+.vx-login-back:hover { color: #2e5c36; }
+.vx-login-center { flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px 0 40px; }
+.vx-login-card { width: min(400px, 100%); display: flex; flex-direction: column; gap: 26px; }
+.vx-login-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border: 1px solid #d6d4ce; border-radius: 999px; }
+.vx-login-tab { height: 44px; border: 0; border-radius: 999px; background: transparent; color: #141414; font: inherit; font-size: 14.5px; font-weight: 500; cursor: pointer; transition: background .2s, color .2s; }
+.vx-login-tab[aria-pressed="true"] { background: #141414; color: #f6f5f2; }
+.vx-login-title { margin: 0; font-size: 40px; line-height: 1.02; font-weight: 500; letter-spacing: -0.035em; }
+.vx-login-sub { margin: 0; font-size: 15.5px; line-height: 1.5; color: #5d5a54; }
+.vx-login-oauth { display: flex; align-items: center; justify-content: center; gap: 12px; height: 48px; box-sizing: border-box; border: 1px solid #141414; border-radius: 999px; background: #fbfaf7; color: #141414; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; transition: background .2s; }
+.vx-login-oauth:hover { background: #e7e6e1; color: #141414; }
+.vx-login-or { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #6c6963; font-weight: 600; }
+.vx-login-or > span:not(:nth-child(2)) { height: 1px; background: #dfddd7; }
+.vx-login-field { display: flex; flex-direction: column; gap: 8px; }
+.vx-login-label { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; }
+.vx-login-err { font-size: 13.5px; color: #8a2f20; }
+.vx-input { width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px; font: 400 15.5px/1.2 'Source Sans 3', system-ui, sans-serif; color: #141414; background: #fbfaf7; border: 1px solid #cfccc5; border-radius: 0; outline: none; transition: border-color .15s, box-shadow .15s; }
+.vx-input::placeholder { color: #6f6b64; }
+.vx-input:hover { border-color: #9e9a92; }
+.vx-input:focus { border-color: #141414; box-shadow: 0 0 0 3px rgba(46,92,54,.22); }
+.vx-input[aria-invalid="true"] { border-color: #8a2f20; }
+.vx-login-textbtn { padding: 0; border: 0; background: none; color: #141414; font: inherit; font-size: 13.5px; font-weight: 500; text-decoration: underline; text-decoration-color: rgba(20,20,20,.3); text-underline-offset: 3px; cursor: pointer; }
+.vx-login-textbtn:hover { color: #2e5c36; text-decoration-color: #2e5c36; }
+.vx-login-pwtoggle { position: absolute; top: 2px; right: 2px; bottom: 2px; min-width: 60px; padding: 0 12px; border: 0; background: transparent; color: #141414; font: inherit; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; cursor: pointer; }
+.vx-login-pwtoggle:hover { color: #2e5c36; }
+.vx-login-submit { display: flex; align-items: center; justify-content: center; gap: 18px; height: 50px; box-sizing: border-box; margin-top: 6px; border: 0; border-radius: 999px; background: #141414; color: #f6f5f2; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; transition: background .2s; }
+.vx-login-submit:hover { background: #2e5c36; color: #fff; }
+.vx-login-note { padding: 12px 14px; border: 1.5px solid #141414; background: #eef1ea; font-size: 14px; line-height: 1.45; }
+.vx-login-note[data-tone="error"] { border-color: #8a2f20; background: rgba(138,47,32,.06); }
+.vx-login-fine { margin: 0; font-size: 13px; line-height: 1.5; color: #5d5a54; }
+.vx-login button:focus-visible, .vx-login a:focus-visible { outline: 2px solid #2e5c36; outline-offset: 3px; }
+@media (max-width: 880px) {
+  .vx-login { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .vx-art { position: static; height: auto; border-right: 0; border-bottom: 1px solid #e3e1dc; padding: 18px clamp(20px, 4vw, 56px); }
+  .vx-art-body, .vx-art-foot { display: none !important; }
+  .vx-login-main { padding-top: 12px; }
+  .vx-login-center { padding: 16px 0 32px; }
+  .vx-input { font-size: 16px; } /* below 16px iOS zooms the page on focus */
+}
+@media (max-width: 380px) {
+  .vx-login-title { font-size: 34px; }
+}
