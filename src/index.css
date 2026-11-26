@@ -126,6 +126,8 @@ input::placeholder { color: #8f8b84; }
 .vx-login-submit:hover { background: #2e5c36; color: #fff; }
 .vx-login-note { padding: 12px 14px; border: 1.5px solid #141414; background: #eef1ea; font-size: 14px; line-height: 1.45; }
 .vx-login-note[data-tone="error"] { border-color: #8a2f20; background: rgba(138,47,32,.06); }
+.vx-login-note[data-tone="ok"] { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-color: #2e5c36; background: #e3ead9; }
+.vx-login-note[data-tone="ok"] a { font-weight: 600; color: #2e5c36; text-decoration: underline; text-underline-offset: 3px; }
 .vx-login-fine { margin: 0; font-size: 13px; line-height: 1.5; color: #5d5a54; }
 .vx-login button:focus-visible, .vx-login a:focus-visible { outline: 2px solid #2e5c36; outline-offset: 3px; }
 @media (max-width: 880px) {

@@ -1,15 +1,16 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
 import Home from './site/Home';
 import SignInPage from './signin/SignInPage';
+import StudioPage from './studio/StudioPage';
 import Playground from './site/Playground';
 import Research from './site/Research';
 import WhoWeAre from './site/WhoWeAre';
 
 /**
- * The landing page, "Who we are", research, the playground, and the sign-in page at /login ("Get access"). The backend returns to
- * /workbench after Google sign-in (its only allowed return path), so that path renders the sign-in page too, which then shows itself as
- * /login. Anything else falls back to the landing page.
+ * The landing page, "Who we are", research, the playground, the sign-in page at /login ("Get access") and the Studio behind it.
+ * The backend returns to /workbench after Google sign-in (its only allowed return path): on to the Studio, or back to /login
+ * with ?auth=<reason> when it refused. Anything else falls back to the landing page.
  */
 export default function App() {
   return (
@@ -19,9 +20,16 @@ export default function App() {
         <Route path="/research" element={<Research />} />
         <Route path="/playground" element={<Playground />} />
         <Route path="/login" element={<SignInPage />} />
-        <Route path="/workbench" element={<SignInPage />} />
+        <Route path="/studio" element={<StudioPage />} />
+        <Route path="/workbench" element={<AfterSignIn />} />
         <Route path="*" element={<Home />} />
       </Routes>
     </BrowserRouter>
   );
+}
+
+/** Where the backend's sign-in redirect lands: the Studio, or the sign-in page with the backend's reason. */
+function AfterSignIn() {
+  const auth = new URLSearchParams(useLocation().search).get('auth');
+  return <Navigate to={auth ? `/login?auth=${encodeURIComponent(auth)}` : '/studio'} replace />;
 }

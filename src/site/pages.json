@@ -22,6 +22,11 @@
       "description": "Sign in to Vallix Labs.",
       "noindex": true
     },
+    "/studio": {
+      "title": "Studio | Vallix Labs",
+      "description": "The Vallix Labs Studio: bake a model for your table with Valli and predict with Tvarita.",
+      "noindex": true
+    },
     "/workbench": {
       "title": "Sign in | Vallix Labs",
       "description": "Sign in to Vallix Labs.",

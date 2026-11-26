@@ -1,12 +1,11 @@
-// Login panel illustration, played as a seamless loop.
-//   intro (once)  the engraved tree on the data table draws itself (hero-art.js) and creepers grow (vine-art.js)
-//   1 bare        the finished drawing: the starting frame of every loop
-//   2 canopy      pastel-green leaves grow branch by branch, inner first, until the crown is full
-//   3 Tvarita     the tree turns to glass; green veins fill from the roots, up the trunk and out
-//                 through the branches, then carry pulses of flow
-//   4 return      the glass clears and the leaves fall, outer first, back to the starting frame
-// Returns a controller { playing, play(), pause(), toggle(), destroy() }. Under reduced motion it holds the
-// starting frame until play() is called.
+// Login panel illustration, played as a loop. Every cycle starts from a blank page:
+//   1 drawing   the engraved tree on the data table draws itself line by line (hero-art.js); creepers grow (vine-art.js)
+//   2 canopy    pastel-green leaves grow branch by branch, inner first, until the crown is full
+//   3 Tvarita   the tree turns to glass; green veins fill from the roots, up the trunk and out
+//               through the branches, then carry pulses of flow
+//   4 restart   the glass clears, the whole picture fades out, and the drawing begins again
+// Returns a controller { playing, play(), pause(), toggle(), seek(t), destroy() }. Under reduced motion it holds the
+// finished drawing and does not loop.
 import { drawHero } from './hero-art.js';
 import { growVine } from './vine-art.js';
 
@@ -16,8 +15,9 @@ const clamp01 = x => (x < 0 ? 0 : x > 1 ? 1 : x);
 const ease = x => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const backOut = x => { const c = 1.5; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 
-// one loop, in seconds
-const T = { loop: 21, grow0: 1.2, growSpan: 3.4, growDur: 0.7, xIn0: 7.2, xIn1: 8.4, vein0: 8.0, vein1: 10.6, xOut0: 15.2, xOut1: 16.4, fall0: 16.2, fallSpan: 2.6, fallDur: 0.8 };
+// one cycle, in seconds from the blank page. The line drawing itself runs 0 to ~6.2 s (hero-art.js timings).
+const T = { grow0: 7.6, growSpan: 3.4, growDur: 0.7, xIn0: 13.4, xIn1: 14.6, vein0: 14.2, vein1: 16.8, xOut0: 21.4, xOut1: 22.6, fade0: 22.9, fade1: 23.9, loop: 24.9 };
+const CREEP_AT = [3.4, 3.85, 4.3], CREEP_DUR = 2.6; // creepers start growing while the drawing finishes
 
 export function drawLoginArt(host, opt = {}) {
   const paper = opt.paper || '#efeee9';
@@ -73,7 +73,7 @@ export function drawLoginArt(host, opt = {}) {
     mk('path', { d: vd, fill: 'none', stroke: GREEN, 'stroke-width': 0.5, 'stroke-linecap': 'round', opacity: 0.85 }, g);
     g.style.transformBox = 'view-box'; g.style.transformOrigin = f(p[0]) + 'px ' + f(p[1]) + 'px'; g.style.visibility = 'hidden';
     const u = clamp01(Math.hypot(p[0] - CX, (p[1] - CY) * 1.3) / 260);
-    leaves.push({ g, side, gs: T.grow0 + T.growSpan * clamp01(u + rr(-0.08, 0.08)), fs: T.fall0 + T.fallSpan * clamp01(1 - u + rr(-0.1, 0.1)), key: '' });
+    leaves.push({ g, gs: T.grow0 + T.growSpan * clamp01(u + rr(-0.08, 0.08)), key: '' });
   };
   const branches = tubes.filter(t => t.kind === 'branch' && t.depth >= 2).sort((a, b) => a.depth - b.depth);
   for (const t of branches) {
@@ -144,19 +144,27 @@ export function drawLoginArt(host, opt = {}) {
   const ghostLayers = [layers.back, layers.trunk, layers.front, layers.crown, layers.vines];
 
   // ---------- one frame of the loop ----------
-  let lastX = -1;
+  let lastX = -1, lastF = -1;
+  const reset = tau => tau >= T.fade1; // after the fade-out, everything goes back to blank, out of sight
   const apply = tau => {
     for (const L of leaves) {
-      let sc = 0, dy = 0, rot = 0;
-      if (tau >= L.gs && tau < L.fs) sc = tau < L.gs + T.growDur ? backOut((tau - L.gs) / T.growDur) : 1;
-      else if (tau >= L.fs && tau < L.fs + T.fallDur) { const k = (tau - L.fs) / T.fallDur; sc = 1 - ease(k); dy = k * k * 18; rot = L.side * 50 * k; }
-      const key = sc <= 0.002 ? '0' : sc.toFixed(3) + dy.toFixed(1) + rot.toFixed(0);
+      const sc = reset(tau) || tau < L.gs ? 0 : tau < L.gs + T.growDur ? backOut((tau - L.gs) / T.growDur) : 1;
+      const key = sc <= 0.002 ? '0' : sc.toFixed(3);
       if (key === L.key) continue;
       L.key = key;
       if (key === '0') { L.g.style.visibility = 'hidden'; continue; }
       L.g.style.visibility = 'visible';
-      L.g.style.transform = 'translateY(' + dy.toFixed(1) + 'px) rotate(' + rot.toFixed(1) + 'deg) scale(' + sc.toFixed(3) + ')';
+      L.g.style.transform = 'scale(' + key + ')';
     }
+    // creepers stay out of sight from the fade-out until they regrow, so their curls retract unseen
+    const cv = reset(tau) || tau < CREEP_AT[0] ? 'hidden' : 'visible';
+    if (creepG.style.visibility !== cv) creepG.style.visibility = cv;
+    creepers.forEach((v, i) => {
+      const len = reset(tau) ? 0 : v.L * ease(clamp01((tau - CREEP_AT[i]) / CREEP_DUR));
+      if (Math.abs(len - v.len) > 0.3 || (len === 0 && v.len !== 0) || (len === v.L && v.len !== v.L)) v.setLen(len);
+    });
+    const F = tau < T.fade0 ? 1 : 1 - ease(clamp01((tau - T.fade0) / (T.fade1 - T.fade0)));
+    if (Math.abs(F - lastF) > 0.001) { lastF = F; host.style.opacity = F.toFixed(3); }
     const X = tau < T.xIn0 ? 0 : tau < T.xIn1 ? ease((tau - T.xIn0) / (T.xIn1 - T.xIn0)) : tau < T.xOut0 ? 1 : tau < T.xOut1 ? 1 - ease((tau - T.xOut0) / (T.xOut1 - T.xOut0)) : 0;
     if (Math.abs(X - lastX) > 0.001) {
       lastX = X;
@@ -177,41 +185,34 @@ export function drawLoginArt(host, opt = {}) {
   };
 
   // ---------- clock ----------
-  let raf = 0, last = 0, tau = 0, looping = false, playing = !reduce, held = [], timer = 0;
+  // the line drawing (hero-art's one-shot animations): restarted from the blank page at the top of every cycle.
+  // Never the endless flow pulses.
+  const intro = (svg.getAnimations ? svg.getAnimations({ subtree: true }) : []).filter(a => !a.animationName && a.effect && isFinite(a.effect.getComputedTiming().endTime));
+  const redraw = () => { intro.forEach(a => { try { a.cancel(); a.play(); } catch (e) {} }); };
+  let raf = 0, last = 0, tau = 0, playing = !reduce;
   const frame = now => {
     raf = requestAnimationFrame(frame);
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
-    if (!playing || !looping || !host.offsetWidth) return;
-    tau = (tau + dt) % T.loop;
+    if (!playing || !host.offsetWidth) return;
+    tau += dt;
+    if (tau >= T.loop) { tau -= T.loop; redraw(); }
     apply(tau);
   };
-  // the one-time draw-in only: never the endless flow pulses, whose `finished` would never settle
-  const intro = (svg.getAnimations ? svg.getAnimations({ subtree: true }) : []).filter(a => !a.animationName && a.effect && isFinite(a.effect.getComputedTiming().endTime));
   if (reduce) {
     intro.forEach(a => { try { a.finish(); } catch (e) {} });
     creepers.forEach(v => v.setLen(v.L));
-    looping = true; apply(0); veinSvg.classList.add('vx-paused');
-  } else {
-    timer = setTimeout(() => creepers.forEach((v, i) => setTimeout(() => v.grow(2600), i * 450)), 3400);
-    Promise.all(intro.map(a => a.finished.catch(() => {}))).then(() => { timer = setTimeout(() => { looping = true; }, 1200); });
+    veinSvg.classList.add('vx-paused');
   }
   raf = requestAnimationFrame(frame);
 
   const ctl = {
     get playing() { return playing; },
-    pause() {
-      if (!playing) return; playing = false; veinSvg.classList.add('vx-paused');
-      held = (svg.getAnimations ? svg.getAnimations({ subtree: true }) : []).filter(a => a.playState === 'running' && !(a.animationName === 'vxflow'));
-      held.forEach(a => a.pause());
-    },
-    play() {
-      if (playing) return; playing = true; veinSvg.classList.remove('vx-paused');
-      held.forEach(a => { try { a.play(); } catch (e) {} }); held = [];
-      looping = true;
-    },
+    pause() { if (!playing) return; playing = false; veinSvg.classList.add('vx-paused'); intro.forEach(a => { if (a.playState === 'running') a.pause(); }); },
+    play() { if (playing) return; playing = true; veinSvg.classList.remove('vx-paused'); intro.forEach(a => { if (a.playState === 'paused') a.play(); }); },
     toggle() { if (playing) ctl.pause(); else ctl.play(); return playing; },
-    seek(t) { looping = true; tau = ((t % T.loop) + T.loop) % T.loop; apply(tau); }, // jump to a moment of the loop (previews, stills)
-    destroy() { cancelAnimationFrame(raf); clearTimeout(timer); creepers.forEach(v => v.destroy()); host.innerHTML = ''; },
+    // jump to a moment of the cycle (previews, stills)
+    seek(t) { tau = ((t % T.loop) + T.loop) % T.loop; intro.forEach(a => { try { a.currentTime = tau * 1000; } catch (e) {} }); apply(tau); },
+    destroy() { cancelAnimationFrame(raf); creepers.forEach(v => v.destroy()); host.innerHTML = ''; },
   };
   return ctl;
 }

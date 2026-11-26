@@ -10,9 +10,10 @@ import { api, signInUrl, UnauthorizedError, type Me } from './api';
  * Sign in / create an account, ported from the Claude Design file `Login.dc.html`. "Get access" opens it at /login.
  *
  * Only Google is wired: it is a full-page navigation to the backend, which runs the OpenID Connect flow, checks
- * the account against its allowlist and returns to /workbench (its only allowed return path), with ?auth=<reason>
- * when it refused. That URL renders this page too and is swapped for /login. GitHub and email + password have
- * no backend yet: the form validates, but nothing is sent anywhere, and the page says so.
+ * the account against its allowlist and returns to /workbench (its only allowed return path): that route forwards
+ * to the Studio, or here with ?auth=<reason> when the backend refused. Someone already signed in goes straight on
+ * to the Studio. GitHub and email + password have no backend yet: the form validates, but nothing is sent
+ * anywhere, and the page says so.
  */
 
 type Mode = 'signin' | 'signup';
@@ -61,19 +62,10 @@ export default function SignInPage() {
   useEffect(() => {
     let alive = true;
     api.me()
-      .then((me) => { if (alive) setAuth({ kind: 'signedIn', me }); })
+      .then((me) => { if (alive) { setAuth({ kind: 'signedIn', me }); navigate('/studio', { replace: true }); } })
       .catch((e) => { if (alive) setAuth(e instanceof UnauthorizedError ? { kind: 'signedOut' } : { kind: 'unreachable' }); });
     return () => { alive = false; };
-  }, [attempt]);
-
-  const signOut = async () => {
-    try {
-      await api.logout();
-    } catch {
-      /* the session is gone either way once the cookie is cleared or has expired */
-    }
-    setAuth({ kind: 'signedOut' });
-  };
+  }, [attempt, navigate]);
 
   // ---- the illustration (design: login-art.js), only while the art panel is on screen
   const artRef = useRef<HTMLDivElement>(null);
@@ -148,20 +140,10 @@ export default function SignInPage() {
         <div className="vx-login-center">
           <div className="vx-login-card">
             {auth.kind === 'signedIn' ? (
-              <>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <span className="vx-login-label" style={{ color: '#2e5c36' }}>Signed in</span>
-                  <h1 className="vx-login-title" style={{ overflowWrap: 'anywhere' }}>{auth.me.name || auth.me.email}</h1>
-                  <p className="vx-login-sub" style={{ overflowWrap: 'anywhere' }}>{auth.me.email}</p>
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                  <Link to="/" className="vx-login-submit" style={{ flex: '1 1 150px', marginTop: 0 }}>
-                    <span>Back to website</span>
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" /></svg>
-                  </Link>
-                  <button type="button" onClick={signOut} className="vx-login-oauth" style={{ flex: '1 1 150px', height: 50 }}>Sign out</button>
-                </div>
-              </>
+              <div role="status" className="vx-login-note" data-tone="ok">
+                <span>Signed in as {auth.me.email}. Opening Studio…</span>
+                <Link to="/studio" replace>Open Studio</Link>
+              </div>
             ) : (
               <>
                 <div role="group" aria-label="Sign in or create an account" className="vx-login-tabs">

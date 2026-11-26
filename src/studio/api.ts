@@ -1,0 +1,131 @@
+/**
+ * The Studio's slice of the backend API (backend/app/routes.py, types as in backend/app/schemas.py).
+ *
+ * A "run" is one uploaded table on the server. Predicting = POST /runs/{id}/infer with a model: the backend splits
+ * the rows with a target value into context (70%) and held-out rows (30%), and the model predicts each held-out
+ * row from the context, so every prediction can be compared with the real value. Baking = the same call with
+ * model "valli": it starts a Valli build for the table, whose progress is reported in the Valli arm's note until
+ * the model exists; that model then serves the predictions (Valli in the Studio's model list).
+ */
+import { request } from '../signin/api';
+
+export type ModelKey = 'tabicl' | 'tabpfn' | 'kumo' | 'valli';
+export type Task = 'classification' | 'regression';
+
+export type Check = { label: string; value: string; ok: boolean };
+export type ColumnInfo = { name: string; type: 'num' | 'cat'; cardinality: number; card_label: string; n_missing: number };
+export type ArmScore = { loss: number | null; acc: number | null; cal: number | null; n_episodes: number };
+export type Arm = { key: string; name: string; note: string; served: boolean; bias: string; scores: Record<string, ArmScore> };
+/** Regression: `confidence` is the half-width of the 95% prediction interval, in the target's units. */
+export type Prediction = { row: number; actual: string | number; predicted: string | number; confidence: number | '' };
+
+export type Result = {
+  model: ModelKey; contexts: number[]; arms: Arm[]; seconds: number; summary: string; task: Task;
+  metric_name: string; point_name: string; cal_name: string; n_predictions: number; preview: Prediction[];
+};
+
+export type Run = {
+  id: string; name: string; filename: string; source: 'upload' | 'paste' | 'demo'; target: string; task: Task;
+  columns: ColumnInfo[]; checks: Check[]; compatible: boolean; state: 'empty' | 'rejected' | 'ready' | 'scored';
+  n_rows: number; n_features: number; n_classes: number; class_names: string[]; shape: string; rows: string[][];
+  elapsed: string; result: Result | null; unavailable: Partial<Record<ModelKey, string>>;
+};
+
+export type JoinedRow = { i: number; cells: string[]; pred: Omit<Prediction, 'row'> | null };
+export type RowPage = { offset: number; limit: number; total: number; columns: string[]; target: string; scored: boolean; rows: JoinedRow[] };
+type PredictionPage = { offset: number; limit: number; total: number; rows: Prediction[] };
+export type ModelStatus = { status: 'cold' | 'training' | 'ready' | 'error'; error: string | null; available: ModelKey[] };
+/** One of the user's runs, newest first (GET /api/runs). The server keeps a user's 20 latest, in memory. */
+export type HistoryRow = { id: string; name: string; table: string; state: Run['state'] };
+
+const json = <T,>(r: Response) => r.json() as Promise<T>;
+const post = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+export const studioApi = {
+  /** Which model servers are answering right now. */
+  modelStatus: async () => json<ModelStatus>(await request('/api/model')),
+
+  /** The user's runs still on the server. */
+  history: async () => (await json<{ history: HistoryRow[] }>(await request('/api/runs'))).history,
+
+  /** Upload a table (as CSV) and get its run: columns, compatibility checks, default target (last column). */
+  createRun: async (csv: string, filename: string) => {
+    const form = new FormData();
+    form.append('file', new Blob([csv], { type: 'text/csv' }), filename);
+    return json<Run>(await request('/api/runs', { method: 'POST', body: form }));
+  },
+
+  getRun: async (id: string) => json<Run>(await request(`/api/runs/${encodeURIComponent(id)}`)),
+
+  /** Change the column to predict. The server re-checks the table and drops any result or build for the old one. */
+  setTarget: async (id: string, target: string) => json<Run>(await request(`/api/runs/${encodeURIComponent(id)}/target`, post({ target }))),
+
+  infer: async (id: string, model: ModelKey) =>
+    json<{ result: Result; state: string }>(await request(`/api/runs/${encodeURIComponent(id)}/infer`, post({ model }))),
+
+  /** Table rows joined with the model's answer for the held-out ones (at most 200 per page). */
+  rows: async (id: string, offset = 0, limit = 200) =>
+    json<RowPage>(await request(`/api/runs/${encodeURIComponent(id)}/rows?offset=${offset}&limit=${limit}`)),
+
+  /** Every held-out prediction of the run's current result, page by page (200 per request). */
+  allPredictions: async (id: string): Promise<Prediction[]> => {
+    const out: Prediction[] = [];
+    for (let offset = 0; offset < 100_000; offset += 200) {
+      const page = await json<PredictionPage>(await request(`/api/runs/${encodeURIComponent(id)}/predictions?offset=${offset}&limit=200`));
+      out.push(...page.rows);
+      if (page.rows.length < 200 || out.length >= page.total) break;
+    }
+    return out;
+  },
+};
+
+/**
+ * The Studio's model choices and the backend model each one runs on. Valli bakes a model for the table (a Valli
+ * build) and then predicts with it. Skandha has no server yet, so it is listed but cannot be chosen.
+ */
+export const PREDICT_MODELS: { id: 'valli' | 'tabicl' | 'tabpfn' | 'kumo' | 'skandha'; key: ModelKey | null; name: string; note: string; needsBake?: boolean }[] = [
+  { id: 'valli', key: 'valli', name: 'Valli', note: 'Bakes a model on your table first', needsBake: true },
+  { id: 'tabicl', key: 'tabicl', name: 'TabICL', note: 'Ready to use' },
+  // The Prior Labs License (Section 10) asks for this notice wherever TabPFN is offered.
+  { id: 'tabpfn', key: 'tabpfn', name: 'TabPFN', note: 'Ready to use · Built with PriorLabs-TabPFN' },
+  { id: 'kumo', key: 'kumo', name: 'Kumo-large', note: 'Ready to use' },
+  { id: 'skandha', key: null, name: 'Skandha', note: 'Not connected yet' },
+];
+export type PredictModel = (typeof PREDICT_MODELS)[number]['id'];
+
+/** Valli's build stages, as the backend names them in the Valli arm's note, in the order they run. */
+const BAKE_STAGES: [string, string][] = [
+  ['preparing the table', 'Reading your table'],
+  ['PriorFM proposes generators', 'Working out what produced it'],
+  ['probing the generators', 'Testing candidate priors'],
+  ['fine-tuning Kumo-Tabular', 'Building your model'],
+  ['checking on held-out rows', 'Checking it on your rows'],
+];
+
+export type BakeState =
+  | { kind: 'queued'; position: number | null }
+  | { kind: 'running'; progress: number; stage: string }
+  | { kind: 'done' }
+  | { kind: 'failed'; reason: string };
+
+/**
+ * Where a Valli build stands, read from a run's result (from POST /infer or GET /runs/{id}). The backend reports a build only through
+ * the Valli arm's note while the result is a Valli one; a finished build shows as scores on that arm.
+ */
+export function bakeState(r: Result | null): BakeState | null {
+  if (!r || r.model !== 'valli') return null;
+  const arm = r.arms.find((a) => a.key === 'valli');
+  if (!arm) return null;
+  if (r.n_predictions > 0 || Object.keys(arm.scores).length > 0) return { kind: 'done' };
+  const note = arm.note;
+  if (note.startsWith('queued')) {
+    const m = /position (\d+)/.exec(note);
+    return { kind: 'queued', position: m ? Number(m[1]) : null };
+  }
+  const m = /^building a model for this table: (\d+)% done(?:, (.+))?$/.exec(note);
+  if (m) {
+    const stage = BAKE_STAGES.find(([k]) => k === m[2]);
+    return { kind: 'running', progress: Number(m[1]) / 100, stage: stage ? stage[1] : 'Building your model' };
+  }
+  return { kind: 'failed', reason: note || 'The build stopped without a reason.' };
+}
