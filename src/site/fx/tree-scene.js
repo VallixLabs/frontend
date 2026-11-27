@@ -620,7 +620,9 @@ export function mountTree({ section, canvas, overlay }) {
 
   const cards = [...section.querySelectorAll('[data-stop]')];
   const rails = [...section.querySelectorAll('[data-rail]')], railFill = section.querySelector('[data-rail-fill]');
-  const HOLD = 0.86;
+  // The stops span the whole pinned range: Tvarita (stop 4) is where the frame stops being pinned, so there is no
+  // stretch after it where scrolling moves nothing (0.86 left 14% of the range, about 3/4 of a screen, as dead scroll).
+  const HOLD = 1;
   let this_perm = null, frozen = false, W = 1, H = 1, uT = 0, uC = -1, inView = true, dirty = true, last = performance.now(), raf = 0, lastActive = -1;
   const resize = () => { const r = canvas.getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height); renderer.setSize(W, H, false); dirty = true; };
   const readScroll = () => { const r = section.getBoundingClientRect(); const span = Math.max(1, r.height - innerHeight); uT = clamp01(-r.top / span / HOLD) * 4; inView = r.bottom > -50 && r.top < innerHeight + 50; };
@@ -737,26 +739,31 @@ export function mountTree({ section, canvas, overlay }) {
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
   raf = requestAnimationFrame(frame);
 
-  // ---- one gesture = one stop. Tvarita holds until the x-ray transition has finished ----
+  // ---- one gesture = one stop, and one more past Tvarita (stop 4) carries the page to the next section. Tvarita
+  //      holds only until its x-ray is on (plus a beat), so a deliberate second gesture is not swallowed ----
   let snapRaf = 0, busyUntil = 0, cur = 0, arrivedT4 = 0, lastWheel = 0, lastMag = 0, stepAt = 0;
   const geo = () => { const top = section.getBoundingClientRect().top + scrollY, span = Math.max(1, section.offsetHeight - innerHeight); return { top, span }; };
   const yOf = k => { const g = geo(); return g.top + g.span * HOLD * k / 4; };
   const inSnap = () => { const g = geo(), y = scrollY; return y >= g.top - 2 && y <= g.top + g.span * HOLD + 2; };
-  const tvaritDone = () => ghost > 0.9 && performance.now() - arrivedT4 > 900;
-  const goTo = k => {
+  const tvaritDone = () => ghost > 0.9 && performance.now() - arrivedT4 > 300;
+  const glide = y1 => {
     cancelAnimationFrame(snapRaf);
-    const y0 = scrollY, y1 = yOf(k), t0 = performance.now(), D = 560; cur = k; busyUntil = t0 + D + 60; stepAt = t0;
-    if (k === 4) arrivedT4 = t0 + D;
+    const y0 = scrollY, t0 = performance.now(), D = 560; busyUntil = t0 + D + 60; stepAt = t0;
     const st = now => { const p = Math.min(1, (now - t0) / D), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; scrollTo({ top: y0 + (y1 - y0) * e, behavior: 'instant' }); if (p < 1) snapRaf = requestAnimationFrame(st); };
     snapRaf = requestAnimationFrame(st);
   };
+  const goTo = k => { cur = k; glide(yOf(k)); if (k === 4) arrivedT4 = performance.now() + 560; };
+  // past Tvarita: the top of the section after this one, so the whole pinned frame scrolls away in one gesture. A
+  // gesture made while the x-ray is still turning on is kept, not dropped: the page leaves as soon as it is on.
+  const leave = () => glide(geo().top + section.offsetHeight);
+  const leaveWhenReady = () => { cancelAnimationFrame(snapRaf); const w = () => { if (tvaritDone()) leave(); else snapRaf = requestAnimationFrame(w); }; w(); };
   const intent = (dir, ev) => {
     if (frozen || !inSnap()) return false;
     if (performance.now() < busyUntil) { ev && ev.cancelable && ev.preventDefault(); return true; }
     cur = Math.max(0, Math.min(4, Math.round(uT)));
     const next = cur + dir;
     if (next < 0) return false;
-    if (next > 4) { if (!tvaritDone()) { ev && ev.cancelable && ev.preventDefault(); return true; } return false; }
+    if (next > 4) { ev && ev.cancelable && ev.preventDefault(); leaveWhenReady(); return true; }
     ev && ev.cancelable && ev.preventDefault(); goTo(next); return true;
   };
   const onWheel = e => {

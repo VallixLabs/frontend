@@ -4,9 +4,8 @@ import { SiteFooter, SiteHeader } from './Chrome';
 import { usePageMeta } from './seo';
 
 /**
- * "Research & Benchmarks", ported from the Claude Design file `Research.dc.html`: the benchmark section (the
- * design's benchmarks.js, fed from valli 1.0's published benchmark: data/benchmarks/v1/*.csv, read by
- * benchdata.ts) and the list of papers.
+ * "Research", ported from the Claude Design file `Research.dc.html`: the list of papers. The benchmark has its own
+ * page, Benchmarks.tsx (design: Benchmarks.dc.html).
  */
 
 const pad = 'clamp(16px, 4vw, 56px)';
@@ -31,26 +30,12 @@ const PAPERS: Paper[] = [
 
 export default function Research() {
   usePageMeta('/research');
-  const benchRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     scrollTo(0, 0);
     let alive = true;
     const kills: (() => void)[] = [];
-    // Previous benchmark (valli @ 9c677da, before valli 1.0), kept as a backup: it read data/benchmarks.json (built by
-    // scripts/export_benchmarks.py; its source files are now in data/benchmarks/v0/) and drew it with the old
-    // renderer, fx/benchmarks.v0.js.
-    // Promise.all([import('./fx/benchmarks.v0.js'), import('./data/benchmarks.json')]).then(([B, data]) => {
-    //   if (!alive || !benchRef.current) return;
-    //   const kill = B.mountBenchmarks(benchRef.current, data.default);
-    //   if (kill) kills.push(kill);
-    // }).catch((e) => console.error(e));
-    Promise.all([import('./fx/benchmarks.js'), import('./benchdata').then((D) => D.loadBenchmarks())]).then(([B, data]) => {
-      if (!alive || !benchRef.current) return;
-      const kill = B.mountBenchmarks(benchRef.current, data);
-      if (kill) kills.push(kill);
-    }).catch((e) => console.error(e));
     import('./fx/vine-art.js').then((V) => { if (alive && footerRef.current) kills.push(V.footerVines(footerRef.current)); }).catch((e) => console.error(e));
     return () => { alive = false; kills.forEach((k) => k()); };
   }, []);
@@ -63,18 +48,12 @@ export default function Research() {
 
       <section style={{ padding: `84px ${pad} 28px`, background: 'radial-gradient(120% 70% at 50% 0%, #dedcd7 0%, #ebeae5 45%, #f6f5f2 85%)' }}>
         <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-          <h1 style={{ margin: 0, fontSize: 'clamp(36px, 5vw, 68px)', lineHeight: 1.04, fontWeight: 500, letterSpacing: '-0.035em' }}>Measured in <span style={{ color: '#2e5c36' }}>the open.</span></h1>
-          <p style={{ margin: '14px 0 0', maxWidth: '56ch', fontSize: 'clamp(16px, 4.2vw, 18px)', lineHeight: 1.5, color: '#3e3c38', textWrap: 'balance' }}>This is where we stand</p>
+          <h1 style={{ margin: 0, fontSize: 'clamp(36px, 5vw, 68px)', lineHeight: 1.04, fontWeight: 500, letterSpacing: '-0.035em' }}>Built on <span style={{ color: '#2e5c36' }}>research.</span></h1>
+          <p style={{ margin: '14px 0 0', maxWidth: '56ch', fontSize: 'clamp(16px, 4.2vw, 18px)', lineHeight: 1.5, color: '#3e3c38', textWrap: 'balance' }}>Papers from our team and P² Lab, IIT Roorkee.</p>
         </div>
       </section>
 
-      <section id="benchmarks" style={{ padding: `8px ${pad} clamp(64px, 8vw, 110px)` }}>
-        <div style={{ maxWidth: 1300, margin: '0 auto' }}>
-          <div ref={benchRef} style={{ minHeight: 400 }} />
-        </div>
-      </section>
-
-      <section id="papers" style={{ padding: `0 ${pad} clamp(96px, 11vw, 150px)`, scrollMarginTop: 84 }}>
+      <section id="papers" style={{ padding: `36px ${pad} clamp(96px, 11vw, 150px)`, scrollMarginTop: 84 }}>
         <div style={{ maxWidth: 1200, margin: '0 auto' }}>
           <div style={{ paddingBottom: 24, borderBottom: '1px solid #141414' }}>
             <h2 style={{ margin: 0, fontSize: 'clamp(30px, 3.4vw, 46px)', lineHeight: 1.05, fontWeight: 500, letterSpacing: '-0.03em' }}>Papers</h2>

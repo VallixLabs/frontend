@@ -27,7 +27,7 @@ const SOCIAL: [string, string][] = [
   ['GitHub', 'https://github.com/VallixLabs'],
 ];
 
-type Page = 'home' | 'who' | 'playground' | 'research';
+type Page = 'home' | 'who' | 'playground' | 'research' | 'benchmarks';
 
 export function SiteHeader({ page, logoRef }: { page: Page; logoRef?: Ref<HTMLAnchorElement> }) {
   const home = page === 'home';
@@ -49,7 +49,8 @@ export function SiteHeader({ page, logoRef }: { page: Page; logoRef?: Ref<HTMLAn
       <header className="vx-header" style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50, height: 64, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)', alignItems: 'center', padding: `0 ${pad}`, background: open ? 'rgba(246,245,242,.97)' : 'rgba(246,245,242,.74)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderBottom: '1px solid rgba(20,20,20,.08)' }}>
         <nav className="vx-nav" style={{ display: 'flex', gap: 26, fontSize: 14, fontWeight: 500 }}>
           <Link to="/who-we-are" className="vx-link" style={page === 'who' ? current : undefined}>Who we are</Link>
-          <Link to="/research" className="vx-link" style={page === 'research' ? current : undefined}>Research &amp; Benchmarks</Link>
+          <Link to="/research" className="vx-link" style={page === 'research' ? current : undefined}>Research</Link>
+          <Link to="/benchmarks" className="vx-link" style={page === 'benchmarks' ? current : undefined}>Benchmarks</Link>
           <ToSection hash="access" home={home} className="vx-link">Contact us</ToSection>
         </nav>
         {home ? (
@@ -78,7 +79,8 @@ export function SiteHeader({ page, logoRef }: { page: Page; logoRef?: Ref<HTMLAn
         <div id="vx-menu" className="vx-menu" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) close(); }}>
           <nav style={{ display: 'flex', flexDirection: 'column' }}>
             <Link to="/who-we-are" className="vx-menu-link" aria-current={page === 'who' ? 'page' : undefined}>Who we are</Link>
-            <Link to="/research" className="vx-menu-link" aria-current={page === 'research' ? 'page' : undefined}>Research &amp; Benchmarks</Link>
+            <Link to="/research" className="vx-menu-link" aria-current={page === 'research' ? 'page' : undefined}>Research</Link>
+            <Link to="/benchmarks" className="vx-menu-link" aria-current={page === 'benchmarks' ? 'page' : undefined}>Benchmarks</Link>
             <Link to="/playground" className="vx-menu-link" aria-current={page === 'playground' ? 'page' : undefined}>Playground</Link>
             <ToSection hash="access" home={home} className="vx-menu-link">Contact us</ToSection>
           </nav>

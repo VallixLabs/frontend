@@ -6,7 +6,11 @@
       "description": "Vallix Labs builds task-specific, scale-adaptive tabular foundation models. Valli builds a model for your problem from your table; Tvarita serves tabular foundation models with fast inference."
     },
     "/research": {
-      "title": "Research & Benchmarks | Vallix Labs",
+      "title": "Research | Vallix Labs",
+      "description": "Papers from Vallix Labs and P² Lab, IIT Roorkee, on prior-data fitted networks, power-flow surrogates and bilinear MLPs."
+    },
+    "/benchmarks": {
+      "title": "Benchmarks | Vallix Labs",
       "description": "Valli 1.0 benchmarked against released tabular models on TabArena, real scientific and business tables and synthetic tables: its place in 48 settings at 8 to 200 labelled rows."
     },
     "/playground": {

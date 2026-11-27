@@ -1,8 +1,11 @@
-// Benchmarks section, from the design's benchmarks.js (benchmarkmaindoc.html): styles scoped under .vxb.
-// The design's styling and figure types; the numbers are valli 1.0's published benchmark (data/benchmarks/v1/*.csv,
-// parsed by ../benchdata.ts): the leaderboard of each cell, valli's place in all 48, its loss against the best
-// released model and against Kumo-small, and the model it chose per table. The section as it rendered the previous
-// benchmark (before valli 1.0) is kept, not imported, in benchmarks.v0.js.
+// The Benchmarks page's content, from the design's benchmarks.js (Benchmarks.dc.html): styles scoped under .vxb.
+// The design's layout (slides that swap in place, one sticky control bar per slide; the page draws the tabs and
+// calls show()), styling and figure types; the numbers are valli 1.0's published benchmark
+// (data/benchmarks/v1/*.csv, parsed by ../benchdata.ts): the leaderboard of each cell, valli's place in all 48, its
+// loss against the best released model and against Kumo-small, and the model it chose per table. The design's
+// Accuracy and Calibration slides draw every model's error and calibration curves, which that benchmark does not
+// publish (only valli's place by accuracy and by calibration, in "Every setting"), so the four slides are these four.
+// The section as it rendered the previous benchmark (before valli 1.0) is kept, not imported, in benchmarks.v0.js.
 const CSS = `.vxb{
   color-scheme:light;box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
@@ -180,16 +183,39 @@ const CSS_V1 = `
 @media(max-width:760px){.vxb .kpis{gap:10px 22px}.vxb .kpis b{font-size:23px}.vxb .kpis div{max-width:150px}
 .vxb table.t.grid th,.vxb table.t.grid td{padding:0 3px}.vxb table.t.grid th.c{min-width:30px}.vxb table.t.grid td.h span{min-width:26px;padding:0 3px}
 .vxb table.t.grid td.nm{min-width:96px;max-width:118px;padding-left:10px}}
+
+/* ---- carousel (the design's): one control bar per slide, slides swap in place ---- */
+.vxb [hidden]{display:none !important}
+.vxb .bx-bar{position:sticky;top:64px;z-index:20;margin:0 0 30px;padding:14px 0 16px;background:rgba(246,245,242,.96);
+  /* full-bleed backdrop and bottom rule drawn with shadows, so nothing widens the page */
+  box-shadow:0 0 0 100vmax rgba(246,245,242,.96),0 1px 0 100vmax rgba(20,20,20,.1);clip-path:inset(0 -100vmax -1px)}
+.vxb .bx-bar-in{min-height:62px;display:flex;align-items:flex-end}
+.vxb .bx-ctrls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 34px;width:100%}
+.vxb .bx-ctrls .seg{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.vxb .bx-ctrls .seg .lab{margin:0;font-size:10.5px;color:#5d5a54}
+.vxb .pills{display:flex;flex-wrap:wrap;gap:6px}
+.vxb .bx-ctrls .seg button{font-size:13.5px;padding:6px 14px}
+.vxb .bx-slide .sh{border-top:0;padding-top:0;margin-bottom:20px}
+.vxb .bx-slide section.sec{margin-bottom:24px}
+.vxb .bx-slide .sh h2{font-size:clamp(30px,3.2vw,40px);letter-spacing:-.025em;margin:0 0 8px}
+/* phones: the leaderboard's options take several rows there, too much to keep pinned over the table */
+@media(max-width:700px){.vxb .bx-bar{position:static;padding:10px 0 12px;margin-bottom:22px}.vxb .bx-ctrls{gap:12px 20px}.vxb .bx-ctrls .seg button{font-size:13px;padding:5px 11px}}
 `;
 
-const HTML = `<div class="bp">
-  <main>
+const HTML = `<div class="bx">
+  <!-- one control bar per slide (only the shown slide's is visible), sticky under the site header -->
+  <div class="bx-bar"><div class="bx-bar-in">
+    <div class="bx-ctrls" data-p="0" role="group" aria-label="Leaderboard options"><div class="seg" id="lbB"><span class="lab">Benchmark</span><div class="pills"></div></div><div class="seg" id="lbT"><span class="lab">Task</span><div class="pills"></div></div><div class="seg" id="lbV"><span class="lab">Show</span><div class="pills"></div></div></div>
+    <div class="bx-ctrls" data-p="1" role="group" aria-label="Every setting options" hidden><div class="seg" id="gK"><span class="lab">Ranked by</span><div class="pills"></div></div></div>
+    <div class="bx-ctrls" data-p="2" role="group" aria-label="Loss options" hidden><div class="seg" id="lR"><span class="lab">Compared with</span><div class="pills"></div></div><div class="seg" id="lT"><span class="lab">Task</span><div class="pills"></div></div></div>
+    <div class="bx-ctrls" data-p="3" role="group" aria-label="Choices options" hidden><div class="seg" id="cV"><span class="lab">Chart</span><div class="pills"></div></div><div class="seg" id="cB"><span class="lab">Benchmark · per-table list</span><div class="pills"></div></div></div>
+  </div></div>
 
-    <!-- ========== LEADERBOARD ========== -->
+  <!-- ========== LEADERBOARD ========== -->
+  <div class="bx-slide" data-p="0">
     <section class="sec" id="leaderboard">
       <div class="sh"><h2>Leaderboard</h2><p id="lbHead"></p></div>
       <div class="kpis" id="kpis"></div>
-      <div class="ctrls"><div class="seg" id="lbB"><span class="lab">Benchmark</span></div><div class="seg" id="lbT"><span class="lab">Task</span></div><div class="seg" id="lbV"><span class="lab">Show</span></div></div>
       <div class="card">
         <div class="tw"><table class="t" id="lb"></table></div><div class="swipe">Swipe the table for more columns →</div>
         <div class="tfoot"><div class="lkey"><span>PLACE</span><i style="background:rgba(20,20,20,.82)"></i>1<i style="background:rgba(20,20,20,.42)"></i>≤3<i style="background:rgba(20,20,20,.22)"></i>≤5<i style="background:rgba(20,20,20,.1)"></i>≤10<i style="background:rgba(20,20,20,.04)"></i>≤20</div>
@@ -198,25 +224,27 @@ const HTML = `<div class="bp">
       <div class="card">
         <div class="chd"><span class="desc">Every model over all the cells it is ranked in.</span><span class="mono" id="fctx"></span></div>
         <div class="tw"><table class="t" id="field"></table></div><div class="swipe">Swipe the table for more columns →</div>
-        <div class="tfoot"><ul class="stars"><li>Mean place over the cells a model is ranked in. Models ranked in fewer cells come last: most were not run on the low-context benchmarks, so their mean is over a different set of cells and does not compare.</li><li>valli ahead = cells, among those both are ranked in, where valli has the better place.</li><li id="fairness"></li></ul><button class="btn" id="fAll"></button></div>
+        <div class="tfoot"><ul class="stars"><li>Mean place over the cells a model is ranked in. Models ranked in fewer cells come last: most were not run on the low-context benchmarks, so their mean is over a different set of cells and does not compare.</li><li>valli ahead = cells, among those both are ranked in, where valli has the better place.</li><li id="fairness"></li></ul><button type="button" class="btn" id="fAll"></button></div>
       </div>
     </section>
+  </div>
 
-    <!-- ========== EVERY CELL ========== -->
+  <!-- ========== EVERY CELL ========== -->
+  <div class="bx-slide" data-p="1" hidden>
     <section class="sec" id="cells">
       <div class="sh"><h2>Every setting</h2><p id="gHead"></p></div>
-      <div class="ctrls"><div class="seg" id="gK"><span class="lab">Ranked by</span></div></div>
       <div class="card">
         <div class="pw" id="wg"><div class="tw"><table class="t grid" id="grid"></table></div><div class="swipe">Swipe the table for more columns →</div><div class="tip"></div></div>
         <div class="tfoot"><div class="lkey"><span>VALLI’S PLACE</span><i style="background:rgba(46,92,54,.82)"></i>1<i style="background:rgba(46,92,54,.42)"></i>≤3<i style="background:rgba(46,92,54,.22)"></i>≤5<i style="background:rgba(46,92,54,.1)"></i>≤10</div>
           <ul class="stars"><li id="gnote"></li><li>Leaderboard metric: log loss or scaled CRPS. Accuracy: accuracy or R². Calibration: calibration error. Each is ranked the same way.</li><li>A hatched cell was not measured: the low-context benchmarks run at 8 to 64 rows, the others at 25 or 50 to 200. Hover a cell for its details.</li></ul></div>
       </div>
     </section>
+  </div>
 
-    <!-- ========== LOSS ========== -->
+  <!-- ========== LOSS ========== -->
+  <div class="bx-slide" data-p="2" hidden>
     <section class="sec" id="loss">
       <div class="sh"><h2>Loss against reference models</h2><p>valli’s mean loss change in each cell, against the best released model there or against plain Kumo-small, the model valli starts from. Below zero, valli’s loss is lower.</p></div>
-      <div class="ctrls"><div class="seg" id="lR"><span class="lab">Compared with</span></div><div class="seg" id="lT"><span class="lab">Task</span></div></div>
       <div class="card">
         <div class="cb"><div class="pw" id="w2"><svg id="s2"></svg><div class="tip"></div></div></div>
         <div class="cft"><div class="key" id="lkey"></div><ul class="stars"><li>One mark per cell. Filled: the difference is significant (sign-flip test over tables, p &lt; 0.05); hollow: it is not; a cross: no test reported (one or two tables).</li><li id="mednote"></li></ul></div>
@@ -227,22 +255,23 @@ const HTML = `<div class="bp">
         <div class="tfoot"><ul class="stars"><li>vs = valli’s mean loss change against that model, in %; negative = lower loss. Green or rust = significant (p &lt; 0.05) in valli’s favour or against it.</li><li>Better on = tables where valli’s mean loss is lower than the best released model’s.</li></ul></div>
       </div>
     </section>
+  </div>
 
-    <!-- ========== CHOICES ========== -->
+  <!-- ========== CHOICES ========== -->
+  <div class="bx-slide" data-p="3" hidden>
     <section class="sec" id="choices">
       <div class="sh"><h2>What valli chose</h2><p id="cHead"></p></div>
-      <div class="ctrls"><div class="seg" id="cV"><span class="lab">Show</span></div></div>
       <div class="card">
         <div class="cb"><div class="pw" id="w4"><svg id="s4"></svg><div class="tip"></div></div></div>
         <div class="cft"><ul class="stars" id="cnote"></ul></div>
       </div>
       <div class="card">
-        <div class="chd"><div class="ctrls"><div class="seg" id="cB"><span class="lab">Benchmark</span></div></div></div>
+        <div class="chd"><span class="desc">The model valli chose for each table.</span><span class="mono" id="chctx"></span></div>
         <div class="tw"><table class="t" id="ch"></table></div><div class="swipe">Swipe the table for more columns →</div>
-        <div class="tfoot"><ul class="stars"><li>Strength n0: the model is applied as released + n0 / (n0 + m) × (fine-tuned − released) at m labelled rows; full = the fine-tuned weights as they are.</li><li>Fine-tuning steps of the chosen model; 0 = the real-table pool model as it is.</li></ul><button class="btn" id="chAll"></button></div>
+        <div class="tfoot"><ul class="stars"><li>Strength n0: the model is applied as released + n0 / (n0 + m) × (fine-tuned − released) at m labelled rows; full = the fine-tuned weights as they are.</li><li>Fine-tuning steps of the chosen model; 0 = the real-table pool model as it is.</li></ul><button type="button" class="btn" id="chAll"></button></div>
       </div>
     </section>
-  </main>
+  </div>
 </div>`;
 
 const KINDS = [
@@ -255,8 +284,9 @@ const KINDS = [
 const STRENGTHS = [[25, '25', '#2e5c36'], [200, '200', '#6f9472'], [1000, '1,000', '#a9c2ab'], [null, 'full', '#141414']];
 const FAMILIES = [['tabarena', 'TabArena', '#141414'], ['scientific', 'Real scientific', '#2e5c36'], ['business', 'Real business', '#a2553f'], ['synthetic', 'Synthetic', '#8c8880']];
 
-export function mountBenchmarks(host, data) {
-  if (host.dataset.mounted) return; host.dataset.mounted = '1';
+/** Draw the benchmark into `host` on slide `opt.page`; returns { show(page, dir), destroy() }. */
+export function mountBenchmarks(host, data, opt = {}) {
+  if (host.dataset.mounted) return host.__bx; host.dataset.mounted = '1';
   if (!document.getElementById('vxb-style')) { const st = document.createElement('style'); st.id = 'vxb-style'; st.textContent = CSS + CSS_MORE + CSS_V1; document.head.appendChild(st); }
   host.classList.add('vxb'); host.innerHTML = HTML;
 
@@ -276,8 +306,8 @@ function go(svg){requestAnimationFrame(()=>requestAnimationFrame(()=>{svg.classL
 const observers=[];
 function onView(el,fn){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){fn();io.disconnect();}}),{threshold:.2});io.observe(el);observers.push(io);}
 function tipFor(id){const w=document.getElementById(id),t=w.querySelector('.tip');return{on(el,h){el.addEventListener('mousemove',ev=>{const r=w.getBoundingClientRect();t.innerHTML=h;t.style.left=(ev.clientX-r.left)+'px';t.style.top=(ev.clientY-r.top)+'px';t.style.opacity=1;});el.addEventListener('mouseleave',()=>t.style.opacity=0);}};}
-function seg(id,opts,cur,cb){const el=document.getElementById(id);el.querySelectorAll('button').forEach(b=>b.remove());opts.forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;b.setAttribute('aria-pressed',v===cur?'true':'false');
-  b.onclick=()=>{el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');cb(v);};el.appendChild(b);});}
+function seg(id,opts,cur,cb){const el=document.getElementById(id),box=el.querySelector('.pills')||el;el.querySelectorAll('button').forEach(b=>b.remove());opts.forEach(([v,l])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.setAttribute('aria-pressed',v===cur?'true':'false');
+  b.onclick=()=>{el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');cb(v);};box.appendChild(b);});}
 function lazy(id,build){let seen=false;build(false);onView(document.getElementById(id),()=>{seen=true;build(true);});return()=>build(seen);}
 function markOverflow(){host.querySelectorAll('.tw').forEach(w=>w.classList.toggle('ovf',w.scrollWidth>w.clientWidth+2));}
 function fadeRows(tb){[...tb.querySelectorAll('tbody tr')].forEach((r,i)=>{r.style.opacity=0;setTimeout(()=>r.style.opacity=1,12*i);});}
@@ -420,7 +450,13 @@ function resTable(anim){const tb=document.getElementById('res'),cs=CELLS.filter(
     h+=`<tr><td class="nm l">${b.l}</td><td class="l sub">${TASK[c.t]}</td><td>${c.m}</td><td>${r.place} / ${c.field}</td><td class="l">${name(r.best)}</td><td class="${cls(r.vsBest,r.pBest)}">${pct(r.vsBest,2)}</td><td class="sub">${r.pBest==null?'no test':r.pBest<0.001?'&lt;0.001':r.pBest.toFixed(3)}</td><td>${r.better} / ${r.tables}</td><td class="${cls(r.vsBase,r.pBase)}">${pct(r.vsBase,2)}</td><td class="sub">${r.pBase==null?'no test':r.pBase<0.001?'&lt;0.001':r.pBase.toFixed(3)}</td></tr>`;}));
   tb.innerHTML=h+'</tbody>';markOverflow();if(anim)fadeRows(tb);}
 resTable(false);
-const ro=new ResizeObserver(()=>{markOverflow();const cw=document.getElementById('w2').clientWidth;if((cw<900||lastCW<900)&&Math.abs(cw-lastCW)>24){r2();r4();}});ro.observe(host);
+// The charts are drawn at their container's width below 900px. A hidden slide measures 0 and is drawn at 1000 until
+// it is shown; then (and on a resize) a chart whose width changed is drawn again.
+let lastCW4=0;
+const fit=()=>{markOverflow();const c2=document.getElementById('w2').clientWidth,c4=document.getElementById('w4').clientWidth;
+  if(c2&&(c2<900||lastCW<900)&&Math.abs(c2-lastCW)>24)r2();
+  if(c4&&(c4<900||lastCW4<900)&&Math.abs(c4-lastCW4)>24)r4();};
+const ro=new ResizeObserver(fit);ro.observe(host);
 
 /* ================= choices ================= */
 let cV='kind',cB='all',chAll=false;
@@ -428,7 +464,7 @@ const CH=data.choices,CFAM=[['all','All tables'],...FAMILIES.map(([k,l])=>[k,l])
 document.getElementById('cHead').textContent=`The one model valli built for each of the ${CH.length} benchmark tables: where it came from, and how strongly its fine-tuning is applied. The low-context benchmarks use the same tables.`;
 document.getElementById('cnote').innerHTML=KINDS.map(([,l,c,d])=>`<li><i class="swatch" style="background:${c}"></i> ${l}: ${d}.</li>`).join('')+`<li>Strength: n0 = ${STRENGTHS.slice(0,3).map(s=>s[1]).join(', ')} rows, or full (no mixing).</li>`;
 const r4=lazy('s4',anim=>{const svg=document.getElementById('s4');svg.innerHTML='';svg.classList.remove('go');const tip=tipFor('w4');
-  const cw=svg.parentNode.clientWidth||1000,nar=cw<600,W=cw<900?Math.round(cw):1000;
+  const cw=svg.parentNode.clientWidth||1000,nar=cw<600,W=cw<900?Math.round(cw):1000;lastCW4=cw;
   const cats=cV==='kind'?KINDS.map(([k,l,c])=>({l,c,f:x=>x.kind===k})):STRENGTHS.map(([n,l,c])=>({l:`n0 ${l}`,c,f:x=>x.n0===n}));
   const rowsL=CFAM.map(([k,l])=>{const list=CH.filter(c=>k==='all'||c.bench===k);return{l,n:list.length,seg:cats.map(cat=>({...cat,n:list.filter(cat.f).length}))};});
   const LW=nar?96:170,BH=nar?24:30,G=nar?14:18,X0=LW,X1=W-(nar?34:56),Y0=nar?26:30,H=Y0+rowsL.length*(BH+G)+(nar?8:10);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
@@ -447,6 +483,7 @@ seg('cV',[['kind','Source'],['n0','Strength n0']],cV,v=>{cV=v;r4();});
 const KL=Object.fromEntries(KINDS.map(([k,l])=>[k,l]));
 function chTable(anim){const tb=document.getElementById('ch'),list=CH.filter(c=>cB==='all'||c.bench===cB),show=chAll?list:list.slice(0,20);
   const BLc=Object.fromEntries(FAMILIES.map(([k,l])=>[k,l]));
+  document.getElementById('chctx').textContent=`${CFAM.find(([k])=>k===cB)[1]} · ${list.length} tables`;
   let h=`<thead><tr><th class="l">Table</th><th class="l">Benchmark</th><th class="l">Chosen</th><th class="l">Source</th><th>Strength n0</th><th>Fine-tuning steps</th></tr></thead><tbody>`;
   show.forEach(c=>{h+=`<tr><td class="nm l">${c.table.replace(/_/g,' ')}</td><td class="l sub">${BLc[c.bench]||c.bench}</td><td class="l">${c.chosen}</td><td class="l sub">${KL[c.kind]||c.kind}</td><td>${c.n0==null?'full':c.n0.toLocaleString()}</td><td>${c.steps.toLocaleString()}</td></tr>`;});
   tb.innerHTML=h+'</tbody>';markOverflow();const b=document.getElementById('chAll');b.style.display=list.length>20?'':'none';b.textContent=chAll?'show 20':`show all ${list.length} tables`;if(anim)fadeRows(tb);}
@@ -454,5 +491,20 @@ seg('cB',CFAM,cB,v=>{cB=v;chTable(true);});
 document.getElementById('chAll').onclick=()=>{chAll=!chAll;chTable(true);};
 chTable(false);
 
-  return () => { ro.disconnect(); observers.forEach(o => o.disconnect()); host.innerHTML = ''; host.classList.remove('vxb'); delete host.dataset.mounted; };
+/* ================= carousel: the page's tabs call show(); slides and their control bars swap in place ================= */
+const slides=[...host.querySelectorAll('.bx-slide')],bars=[...host.querySelectorAll('.bx-ctrls')];
+const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let page=-1;
+const show=(i,dir=0)=>{i=Math.max(0,Math.min(slides.length-1,i|0));if(i===page)return;page=i;
+  const enter=(el,dx,ms)=>{if(!dir||still())return;el.animate([{opacity:0,transform:`translateX(${dir*dx}px)`},{opacity:1,transform:'none'}],{duration:ms,easing:'cubic-bezier(.2,.7,.2,1)'});};
+  slides.forEach(el=>{const on=+el.dataset.p===i;el.hidden=!on;if(on)enter(el,64,560);});
+  bars.forEach(el=>{const on=+el.dataset.p===i;el.hidden=!on;if(on)enter(el,28,420);});
+  fit();};
+show(opt.page);
+
+  const api = host.__bx = {
+    show,
+    destroy() { ro.disconnect(); observers.forEach(o => o.disconnect()); host.innerHTML = ''; host.classList.remove('vxb'); delete host.dataset.mounted; delete host.__bx; },
+  };
+  return api;
 }

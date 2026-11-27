@@ -74,6 +74,21 @@ input::placeholder { color: #8f8b84; }
   .vx-paper-fig img { position: static !important; display: block; width: 100% !important; height: auto !important; max-height: 320px; }
 }
 
+/* Benchmarks (design: Benchmarks.dc.html): the page's tabs, Leaderboard — Every setting — Loss — Choices; the active
+   one is underlined under its words only. On phones the row scrolls sideways when it does not fit. */
+.bx-steps { position: relative; display: flex; justify-content: center; align-items: center; gap: 4px; margin: 0 0 6px; }
+.bx-step { flex: none; display: inline-flex; align-items: center; height: 48px; padding: 0 14px; border: 0; background: none; font: inherit; font-size: 17px; font-weight: 500; color: #8f8b84; white-space: nowrap; cursor: pointer; transition: color .2s; }
+.bx-step:hover, .bx-step.on { color: #141414; }
+.bx-step.on .bx-lbl { text-decoration: underline; text-decoration-color: #2e5c36; text-decoration-thickness: 2px; text-underline-offset: 9px; }
+.bx-step + .bx-step::before { content: ""; width: 28px; height: 1px; margin-right: 18px; background: #cfccc5; }
+.bx-step:focus-visible { outline: 2px solid #2e5c36; outline-offset: -3px; }
+@media (max-width: 560px) {
+  .bx-steps { justify-content: flex-start; justify-content: safe center; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 6px; padding: 0 16px; }
+  .bx-steps::-webkit-scrollbar { display: none; }
+  .bx-step { padding: 0 8px; font-size: 15.5px; }
+  .bx-step + .bx-step::before { width: 14px; margin-right: 12px; }
+}
+
 /* Landing tree on phones and portrait tablets: the heading sits at the top and the explanation boxes at the
    bottom (above the rail), leaving the tree in between (tree-scene.js, phoneLayout, shifts the camera to match). */
 @media (max-width: 760px), (max-width: 1024px) and (orientation: portrait) {
