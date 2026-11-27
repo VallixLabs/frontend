@@ -1,106 +1,62 @@
 /**
- * The numbers behind the Research page's benchmark section and the landing-page chart: valli 1.0's published
- * results (github VallixLabs/valli @ 300e323, benchmarks/), copied verbatim into data/benchmarks/v1/ and read here
- * as CSV at run time (lazy `?raw` imports, so they load with the page that needs them):
- *   leaderboards.csv  every model's mean rank and place in each of the 48 cells (`kumo_small_pst1` is valli)
- *   results.csv       one row per cell: valli's place by the leaderboard metric, accuracy and calibration, and its
- *                     mean loss change against the best released model and against plain Kumo-small (sign-flip p)
- *   choices.csv       the one model valli chose for each of the 75 tables
- * Definitions: valli's benchmarks/README.md. Nothing here invents a number: tables are parsed, and the only
- * values computed are counts, means and medians over these rows.
+ * The numbers behind the Benchmarks page: the valli team's benchmark files for the frontend (github VallixLabs/valli
+ * @ deddeca, benchmarks/raw/data/), copied verbatim into data/benchmarks/v2/ and read here as CSV at run time (lazy
+ * `?raw` imports, so they load with the page). Definitions: data/benchmarks/v2/README.source.md.
+ *   leaderboard.csv           one row per benchmark × task × labelled rows (m) × field × model
+ *   overall.csv               the three benchmarks together (each one third), both tasks, m = 50 and 200
+ *   overall_by_task.csv       the same, per task
+ *   valli_by_m.csv            valli's place at every m, with the best other model
+ *   models.csv                display name, kind and how each model was run, per benchmark
+ *   reliability_bins.csv      reliability diagrams (classification)  } loaded when the Calibration slide is first
+ *   quantile_calibration.csv  quantile calibration (regression)      } shown (1.3 MB together)
+ * Nothing here invents a number: rows are parsed, and the page only chooses, sorts and formats them.
  *
- * The previous benchmark (valli @ 9c677da, before valli 1.0) is kept in data/benchmarks/v0/ as a backup and is not
- * read by the site (it was rendered by fx/benchmarks.v0.js and fx/bench-fig1.v0.js from data/benchmarks.json and
- * data/hero.json, built by scripts/export_benchmarks.py).
+ * The previous data (valli 1.0's first published benchmark, data/benchmarks/v1/) and its loader (benchdata.v1.ts) are
+ * kept as a backup and not read.
  */
 
-/** How long one valli build takes, as measured on our machine (the landing chart's training time for valli).
- *  ONE place to change it after a new measurement. */
-export const VALLI_BUILD_TIME = {
-  minutes: 29.3,
-  detail: '29.3 min end to end on one RTX PRO 4000 Blackwell GPU, 676-row table (27 November 2026)',
-};
+export const SOURCE = { repo: 'VallixLabs/valli', commit: 'deddeca', path: 'benchmarks/raw/' };
 
-export const SOURCE = { repo: 'VallixLabs/valli', commit: '300e323', path: 'benchmarks/' };
+export type Task = 'classification' | 'regression';
+export type Field = 'in_context' | 'all';
+/** A mean and its 95% bootstrap interval (null where the file has none). */
+export type Ci = { v: number | null; lo: number | null; hi: number | null };
 
-export const OURS = 'kumo_small_pst1';     // valli (benchmarks/README.md: "`kumo_small_pst1` is valli")
-export const BASE = 'kumo_tabular_small';  // the released model valli starts from
+export type LbRow = {
+  bench: string; task: Task; m: number; field: Field; model: string; name: string; kind: string; ranked: boolean;
+  place: number | null; meanRank: number | null; win: Ci; acc: Ci; cal: Ci; cov90: number | null;
+  coverage: number; tables: number; tasksUsed: number; fieldSize: number; fieldTables: number; fieldTasks: number;
+};
+export type OverallRow = {
+  m: number; field: Field; place: number; model: string; name: string; kind: string; win: Ci; meanRank: number;
+  clfAcc: number | null; clfCal: number | null; regAcc: number | null; regCal: number | null; regCov90: number | null; fieldSize: number;
+};
+export type OverallTaskRow = {
+  m: number; field: Field; task: Task; model: string; name: string; kind: string; fieldSize: number; place: number;
+  acc: Ci; cal: Ci; win: Ci;
+};
+export type ValliByM = {
+  bench: string; task: Task; m: number; field: Field; fieldSize: number; tables: number; ran: boolean;
+  place: number | null; win: number | null; acc: number | null; cal: number | null;
+  best: { name: string; kind: string; place: number | null; win: number | null; acc: number | null; cal: number | null };
+};
+export type RelBin = { bench: string; m: number; model: string; lo: number; hi: number; rows: number; x: number | null; y: number | null; ece: number | null; tasks: number; pooled: number };
+export type QcPoint = { bench: string; m: number; model: string; level: number; y: number | null; qce: number | null; tasks: number; pooled: number };
+export type Calibration = { rel: RelBin[]; qc: QcPoint[] };
 
-/** The seven benchmarks, in the README's order. Low-context benchmarks use the same tables as their parent. */
-export const BENCHES = [
-  { k: 'tabarena', l: 'TabArena', family: 'tabarena' },
-  { k: 'tabarena_low', l: 'TabArena, low context', family: 'tabarena' },
-  { k: 'scientific', l: 'Real scientific', family: 'scientific' },
-  { k: 'scientific_low', l: 'Real scientific, low context', family: 'scientific' },
-  { k: 'business', l: 'Real business', family: 'business' },
-  { k: 'synthetic', l: 'Synthetic', family: 'synthetic' },
-  { k: 'synthetic_low', l: 'Synthetic, low context', family: 'synthetic' },
-] as const;
-
-export const NAMES: Record<string, string> = {
-  [OURS]: 'valli',
-  kumo_tabular_small: 'Kumo-small',
-  catboost: 'CatBoost', catboost_tuned: 'CatBoost, tuned', causilo: 'Causilo', domain: 'Domain model',
-  ebm: 'EBM', exaone_tabular: 'EXAONE Tabular', extra_trees: 'Extra trees', gp: 'GP', iec_bins: 'IEC bins',
-  iltm: 'iLTM', knn: 'kNN', kumo_tabular: 'Kumo-large', kumo_tabular_medium: 'Kumo-medium',
-  lightgbm: 'LightGBM', lightgbm_tuned: 'LightGBM, tuned', limix_16m: 'LimiX-16M', limix_2: 'LimiX-2',
-  limix_2m: 'LimiX-2M', linear: 'Linear', mitra_v1: 'Mitra v1', mitra_v2: 'Mitra v2', ngboost: 'NGBoost',
-  orion_bix: 'Orion-BiX', orion_msp: 'Orion-MSP', orion_msp_v1_5: 'Orion-MSP v1.5', perpetual: 'Perpetual',
-  random_forest: 'Random forest', realmlp: 'RealMLP', realtabpfn_v2_5: 'RealTabPFN-2.5', tabdpt: 'TabDPT',
-  tabfm_v1_0: 'TabFM v1.0', tabfm_v1_1: 'TabFM v1.1', tabicl_v1_1: 'TabICL v1.1', tabicl_v2: 'TabICLv2',
-  tabldm: 'TabLDM', tabm: 'TabM', tabpfn_v2: 'TabPFN v2', tabpfn_v2_5: 'TabPFN-2.5', tabpfn_v2_6: 'TabPFN v2.6',
-  tabpfn_v3: 'TabPFN v3', tabpfn_v3_5: 'TabPFN v3.5', tabstar: 'TabSTAR', tabswift: 'TabSwift',
-  trivial: 'Trivial (ignores features)', xgboost: 'XGBoost', xgboost_tuned: 'XGBoost, tuned', xrfm: 'xRFM',
-};
-
-/** Training compute: one model's pretraining as stated by its authors (quotes checked against the sources when the
- *  landing chart was made); (GPU-hours, label, source). Models absent here have none published. */
-const COMPUTE: Record<string, [number, string, string]> = {
-  tabpfn_v2: [2688, '~2 weeks on 8 RTX 2080 Ti', 'Hollmann et al., Nature 2025, Methods: “around 2 weeks on one node with eight Nvidia RTX 2080 Ti GPUs”'],
-  tabicl_v2: [588, '24.5 H100-days', 'Qu et al., arXiv:2602.11139, §4.1: “totaling 24.5 GPU-days per model” (H100)'],
-  tabicl_v1_1: [1440, '20 days on 3 A100', 'Qu et al., ICML 2025, §4.2: “20 days on three A100 GPUs”'],
-  mitra_v1: [480, '~60 h on 8 A100', 'Zhang et al., arXiv:2510.21204, App. B.3.2: “approximately 60 hours on 8 GPUs (Nvidia A100s)”'],
-};
-const NOT_PUBLISHED: Record<string, string> = {
-  tabpfn_v2_5: 'Prior Labs, arXiv:2511.08667: no training compute stated',
-  realtabpfn_v2_5: 'Prior Labs, arXiv:2511.08667: no training compute stated',
-  tabpfn_v3: 'Prior Labs, TabPFN-3 technical report, arXiv:2605.13986: no training compute stated',
-  tabpfn_v2_6: 'Prior Labs: no training compute found in published material',
-  tabpfn_v3_5: 'Prior Labs: no training compute found in published material',
-  tabdpt: 'Ma et al., arXiv:2410.18164: A100 GPUs, 600K steps, no training duration stated',
-  mitra_v2: 'Mitra-v2 technical report, arXiv:2609.04540: 4 nodes × 8 H200, no training duration stated',
-  limix_2: 'LimiX-2, arXiv:2609.17488: no training compute stated',
-  limix_16m: 'LimiX, arXiv:2509.03505: no training compute stated',
-  kumo_tabular: 'NVIDIA Kumo-Tabular model card: no training compute stated',
-  kumo_tabular_medium: 'NVIDIA Kumo-Tabular model card: no training compute stated',
-  kumo_tabular_small: 'NVIDIA Kumo-Tabular model card: no training compute stated',
-};
-/** Inference rows/s: the design's figures (Vallix's own measurements, carried over unchanged from the previous
- *  landing chart); only these models were measured. */
-const RPS: Record<string, number> = {
-  [OURS]: 760000, tabpfn_v2: 21000, tabicl_v2: 31000, tabicl_v1_1: 25000, mitra_v1: 18000,
-  tabpfn_v2_5: 22000, limix_16m: 14000, kumo_tabular: 9000, kumo_tabular_small: 26000,
-};
-
-export type Task = 'cla' | 'reg';
-export type Ranked = { id: string; mr: number; place: number };
-export type Result = {
-  place: number; placeAcc: number; placeCal: number; of: number;
-  best: string; vsBest: number; pBest: number | null; better: number; tables: number;
-  vsBase: number; pBase: number | null;
-};
-export type Cell = { b: string; t: Task; m: number; field: number; rows: Ranked[]; res: Result };
-export type Choice = { bench: string; table: string; chosen: string; kind: string; n0: number | null; steps: number };
 export type BenchData = {
   source: typeof SOURCE;
-  benches: { k: string; l: string; family: string; ms: number[] }[];
-  models: Record<string, { n: string; role: 'ours' | 'base' | 'released' }>;
-  cells: Record<string, Cell>;
-  choices: Choice[];
+  lb: LbRow[];
+  overall: OverallRow[];
+  overallTask: OverallTaskRow[];
+  byM: ValliByM[];
+  /** model id -> benchmark -> how the model was run there ("" when nothing to note) */
+  notes: Record<string, Record<string, string>>;
+  calibration: () => Promise<Calibration>;
 };
 
-/** RFC 4180 CSV (quoted fields allowed) -> rows of named text fields. */
-export function parseCsv(text: string): Record<string, string>[] {
+/** RFC 4180 CSV (quoted fields allowed) -> rows of named text fields. Refuses a file without the expected columns. */
+export function parseCsv(text: string, need: string[] = []): Record<string, string>[] {
   const rows: string[][] = [];
   let row: string[] = [], f = '', q = false;
   for (let i = 0; i < text.length; i++) {
@@ -118,98 +74,75 @@ export function parseCsv(text: string): Record<string, string>[] {
   }
   if (f !== '' || row.length) { row.push(f); rows.push(row); }
   const [head, ...body] = rows;
+  const missing = need.filter((k) => !head.includes(k));
+  if (missing.length) throw new Error(`benchmark file without the columns ${missing.join(', ')}`);
   return body.map((r) => Object.fromEntries(head.map((h, j) => [h, r[j] ?? ''])));
 }
 
 const num = (s: string) => { const v = Number(s); if (s === '' || Number.isNaN(v)) throw new Error(`not a number: "${s}"`); return v; };
-const numOrNull = (s: string) => (s === '' || s.toLowerCase() === 'nan' ? null : num(s));
-export const cellKey = (b: string, t: Task, m: number) => `${b}|${t}|${m}`;
+const opt = (s: string) => (s === '' || s.toLowerCase() === 'nan' ? null : num(s));
+const bool = (s: string) => { if (s !== 'True' && s !== 'False') throw new Error(`not True/False: "${s}"`); return s === 'True'; };
+const ci = (r: Record<string, string>, k: string): Ci => ({ v: opt(r[k]), lo: opt(r[k + '_lo']), hi: opt(r[k + '_hi']) });
+const task = (s: string) => { if (s !== 'classification' && s !== 'regression') throw new Error(`unknown task "${s}"`); return s as Task; };
+const field = (s: string) => { if (s !== 'in_context' && s !== 'all') throw new Error(`unknown field "${s}"`); return s as Field; };
 
-export function buildData(lbCsv: string, resCsv: string, choicesCsv: string): BenchData {
-  const cells: BenchData['cells'] = {};
-  for (const r of parseCsv(resCsv)) {
-    const t = r.task as Task, m = num(r.m);
-    const [better, tables] = r.better_best.split('/').map(num);
-    cells[cellKey(r.bench, t, m)] = {
-      b: r.bench, t, m, field: 0, rows: [],
-      res: {
-        place: num(r.place_primary), placeAcc: num(r.place_acc), placeCal: num(r.place_cal), of: num(r.of),
-        best: r.best_released, vsBest: num(r['vs_best_%']), pBest: numOrNull(r.p_best), better, tables,
-        vsBase: num(r['vs_kumo_small_%']), pBase: numOrNull(r.p_kumo_small),
-      },
-    };
-  }
-  const models: BenchData['models'] = {};
-  for (const r of parseCsv(lbCsv)) {
-    const c = cells[cellKey(r.bench, r.task as Task, num(r.m))];
-    if (!c) throw new Error(`leaderboards.csv: cell ${r.bench} ${r.task} ${r.m} is not in results.csv`);
-    c.rows.push({ id: r.model, mr: num(r.mean_rank), place: num(r.place) });
-    c.field = num(r.field);
-    models[r.model] ??= { n: NAMES[r.model] ?? r.model, role: r.model === OURS ? 'ours' : r.model === BASE ? 'base' : 'released' };
-  }
-  for (const c of Object.values(cells)) {
-    const v = c.rows.find((x) => x.id === OURS);
-    if (!v || v.place !== c.res.place) throw new Error(`cell ${c.b} ${c.t} ${c.m}: valli's place differs between the two files`);
-    c.rows.sort((a, b) => a.place - b.place || a.mr - b.mr);
-  }
-  const benches = BENCHES.map((b) => ({
-    ...b, ms: [...new Set(Object.values(cells).filter((c) => c.b === b.k).map((c) => c.m))].sort((x, y) => x - y),
-  })).filter((b) => b.ms.length);
-  const choices = parseCsv(choicesCsv).map((r) => ({
-    bench: r.benchmark, table: r.table, chosen: r.chosen, kind: r.kind,
-    n0: r.n0 === 'inf' ? null : num(r.n0),   // inf: "full", the fine-tuned weights as they are (no mixing)
-    steps: num(r.fine_tune_steps),
+export function buildData(t: { lb: string; overall: string; overallTask: string; byM: string; models: string }): Omit<BenchData, 'calibration'> {
+  const lb = parseCsv(t.lb, ['bench', 'task', 'm', 'field', 'model', 'name', 'kind', 'ranked', 'place', 'mean_rank', 'win_rate', 'acc', 'cal', 'cov90', 'field_size']).map((r) => ({
+    bench: r.bench, task: task(r.task), m: num(r.m), field: field(r.field), model: r.model, name: r.name, kind: r.kind,
+    ranked: bool(r.ranked), place: opt(r.place), meanRank: opt(r.mean_rank), win: ci(r, 'win_rate'), acc: ci(r, 'acc'),
+    cal: ci(r, 'cal'), cov90: opt(r.cov90), coverage: num(r.coverage), tables: num(r.tables), tasksUsed: num(r.tasks_used),
+    fieldSize: num(r.field_size), fieldTables: num(r.field_tables), fieldTasks: num(r.field_tasks),
   }));
-  return { source: SOURCE, benches, models, cells, choices };
+  const overall = parseCsv(t.overall, ['m', 'field', 'place', 'model', 'win_rate', 'clf_acc', 'reg_acc']).map((r) => ({
+    m: num(r.m), field: field(r.field), place: num(r.place), model: r.model, name: r.name, kind: r.kind, win: ci(r, 'win_rate'),
+    meanRank: num(r.mean_rank), clfAcc: opt(r.clf_acc), clfCal: opt(r.clf_cal), regAcc: opt(r.reg_acc), regCal: opt(r.reg_cal),
+    regCov90: opt(r.reg_cov90), fieldSize: num(r.field_size),
+  }));
+  const overallTask = parseCsv(t.overallTask, ['m', 'field', 'task', 'model', 'place', 'acc', 'cal', 'win_rate']).map((r) => ({
+    m: num(r.m), field: field(r.field), task: task(r.task), model: r.model, name: r.name, kind: r.kind, fieldSize: num(r.field_size),
+    place: num(r.place), acc: ci(r, 'acc'), cal: ci(r, 'cal'), win: ci(r, 'win_rate'),
+  }));
+  const byM = parseCsv(t.byM, ['bench', 'task', 'm', 'field', 'valli_ran', 'valli_place', 'best_other_name']).map((r) => ({
+    bench: r.bench, task: task(r.task), m: num(r.m), field: field(r.field), fieldSize: num(r.field_size), tables: num(r.tables),
+    ran: bool(r.valli_ran), place: opt(r.valli_place), win: opt(r.valli_win_rate), acc: opt(r.valli_acc), cal: opt(r.valli_cal),
+    best: { name: r.best_other_name, kind: r.best_other_kind, place: opt(r.best_other_place), win: opt(r.best_other_win_rate), acc: opt(r.best_other_acc), cal: opt(r.best_other_cal) },
+  }));
+  const notes: BenchData['notes'] = {};
+  for (const r of parseCsv(t.models, ['model', 'bench', 'run_note'])) (notes[r.model] ??= {})[r.bench] = r.run_note;
+  // The pages show valli everywhere it ran: its rows must be there and ranked (README: valli is run up to m = 200).
+  for (const r of byM) {
+    const v = lb.find((x) => x.bench === r.bench && x.task === r.task && x.m === r.m && x.field === r.field && x.model === 'valli');
+    if (r.ran !== !!v || (v && v.place !== r.place)) throw new Error(`valli at ${r.bench} ${r.task} m=${r.m} ${r.field}: leaderboard.csv and valli_by_m.csv disagree`);
+  }
+  return { source: SOURCE, lb, overall, overallTask, byM, notes };
 }
 
 let loaded: Promise<BenchData> | undefined;
-/** The valli 1.0 benchmark, loaded once per page view. */
+/** The benchmark, loaded once per page view; the calibration curves on first use. */
 export function loadBenchmarks(): Promise<BenchData> {
-  loaded ??= Promise.all([
-    import('./data/benchmarks/v1/leaderboards.csv?raw'),
-    import('./data/benchmarks/v1/results.csv?raw'),
-    import('./data/benchmarks/v1/choices.csv?raw'),
-  ]).then(([lb, res, ch]) => buildData(lb.default, res.default, ch.default));
-  return loaded;
-}
-
-/** Each model's mean place over the cells it is ranked in. */
-export function meanPlaces(d: BenchData) {
-  const acc: Record<string, number[]> = {};
-  for (const c of Object.values(d.cells)) for (const r of c.rows) (acc[r.id] ??= []).push(r.place);
-  return Object.entries(acc).map(([id, ps]) => ({
-    id, cells: ps.length, mean: ps.reduce((s, x) => s + x, 0) / ps.length,
-    firsts: ps.filter((p) => p === 1).length, top3: ps.filter((p) => p <= 3).length,
+  let calib: Promise<Calibration> | undefined;
+  const calibration = () => calib ??= Promise.all([
+    import('./data/benchmarks/v2/reliability_bins.csv?raw'),
+    import('./data/benchmarks/v2/quantile_calibration.csv?raw'),
+  ]).then(([rb, qc]) => ({
+    rel: parseCsv(rb.default, ['bench', 'm', 'model', 'bin', 'bin_lo', 'bin_hi', 'rows', 'mean_confidence', 'observed_accuracy', 'pooled_ece_10bins']).map((r) => ({
+      bench: r.bench, m: num(r.m), model: r.model, lo: num(r.bin_lo), hi: num(r.bin_hi), rows: num(r.rows),
+      x: opt(r.mean_confidence), y: opt(r.observed_accuracy), ece: opt(r.pooled_ece_10bins), tasks: num(r.tasks_pooled), pooled: num(r.rows_pooled),
+    })),
+    qc: parseCsv(qc.default, ['bench', 'm', 'model', 'nominal_level', 'observed_fraction', 'pooled_qce_7levels']).map((r) => ({
+      bench: r.bench, m: num(r.m), model: r.model, level: num(r.nominal_level), y: opt(r.observed_fraction),
+      qce: opt(r.pooled_qce_7levels), tasks: num(r.tasks_pooled), pooled: num(r.rows_pooled),
+    })),
   }));
-}
-
-export const HERO_N = 15;
-
-/** Pretrained tabular foundation models (family "TFM" in the benchmark's models.csv, kept in data/benchmarks/v0/):
- *  the landing chart's x axis is pretraining compute, which models trained per table (trees, linear, ...) do not have. */
-const PRETRAINED = new Set([
-  'causilo', 'exaone_tabular', 'iltm', 'kumo_tabular', 'kumo_tabular_medium', 'kumo_tabular_small', 'limix_16m', 'limix_2',
-  'limix_2m', 'mitra_v1', 'mitra_v2', 'orion_bix', 'orion_msp', 'orion_msp_v1_5', 'realtabpfn_v2_5', 'tabdpt', 'tabfm_v1_0',
-  'tabfm_v1_1', 'tabicl_v1_1', 'tabicl_v2', 'tabldm', 'tabpfn_v2', 'tabpfn_v2_5', 'tabpfn_v2_6', 'tabpfn_v3', 'tabpfn_v3_5',
-  'tabstar', 'tabswift',
-]);
-
-/** The landing chart: valli and the pretrained tabular foundation models ranked in every cell, by mean place over all
- *  of them, against the compute it took to train each one (valli: one build per table, on top of released
- *  Kumo-small). */
-export function heroData(d: BenchData) {
-  const nCells = Object.keys(d.cells).length;
-  const everywhere = meanPlaces(d).filter((x) => x.cells === nCells && (x.id === OURS || PRETRAINED.has(x.id)))
-    .sort((a, b) => a.mean - b.mean).slice(0, HERO_N);
-  if (!everywhere.some((x) => x.id === OURS)) throw new Error('valli is not among the models ranked in every cell');
-  const build = VALLI_BUILD_TIME;
-  const models = everywhere.map(({ id, mean }) => {
-    const ours = id === OURS;
-    const [h, hl, src] = ours
-      ? [build.minutes / 60, `~${Math.round(build.minutes)} min per table`, `measured valli build: ${build.detail}, on top of released Kumo-small`]
-      : COMPUTE[id] ?? [null, 'not published', NOT_PUBLISHED[id] ?? 'no training compute found in published material'];
-    return { n: d.models[id].n, ours, place: mean, h, hl, src, rps: RPS[id] ?? null };
-  });
-  return { source: d.source, nCells, models };
+  loaded ??= Promise.all([
+    import('./data/benchmarks/v2/leaderboard.csv?raw'),
+    import('./data/benchmarks/v2/overall.csv?raw'),
+    import('./data/benchmarks/v2/overall_by_task.csv?raw'),
+    import('./data/benchmarks/v2/valli_by_m.csv?raw'),
+    import('./data/benchmarks/v2/models.csv?raw'),
+  ]).then(([lb, overall, overallTask, byM, models]) => ({
+    ...buildData({ lb: lb.default, overall: overall.default, overallTask: overallTask.default, byM: byM.default, models: models.default }),
+    calibration,
+  }));
+  return loaded;
 }

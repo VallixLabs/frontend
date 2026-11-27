@@ -231,7 +231,15 @@ export default function Home() {
     //   if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData.default }); if (playHeroWhenReady) hero.play(); }
     //   done('hero');
     // }).catch((e) => { console.error(e); done('hero'); });
-    Promise.all([import('./fx/bench-fig1.js'), import('./benchdata').then((D) => D.loadBenchmarks().then(D.heroData))]).then(([m, heroData]) => {
+    // Previous benchmark (valli 1.0's first one, valli @ 300e323), kept as a backup: mean place over 48 cells against
+    // training compute, drawn by fx/bench-fig1.v1.js from heroData() in benchdata.v1.ts (data/benchmarks/v1/).
+    // Promise.all([import('./fx/bench-fig1.v1.js'), import('./benchdata.v1').then((D) => D.loadBenchmarks().then(D.heroData))]).then(([m, heroData]) => {
+    //   if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData }); if (playHeroWhenReady) hero.play(); }
+    //   done('hero');
+    // }).catch((e) => { console.error(e); done('hero'); });
+    // The valli team's hero (valli @ deddeca, benchmarks/raw/hero/, copied to data/benchmarks/v2/hero/): win rate at
+    // 50 labelled rows against compute to build each model.
+    Promise.all([import('./fx/bench-fig1.js'), import('./herodata').then((D) => D.loadHero())]).then(([m, heroData]) => {
       if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData }); if (playHeroWhenReady) hero.play(); }
       done('hero');
     }).catch((e) => { console.error(e); done('hero'); });

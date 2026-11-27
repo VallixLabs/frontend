@@ -6,18 +6,17 @@ import type { BenchmarksView } from './fx/benchmarks';
 
 /**
  * "Benchmarks", ported from the Claude Design file `Benchmarks.dc.html`: a row of tabs over the benchmark, drawn by
- * the design's benchmarks.js from valli 1.0's published benchmark (data/benchmarks/v1/*.csv, read by benchdata.ts).
- * A tab swaps its slide in place, as do ← and →; the URL hash names the slide (#leaderboard, #cells, #loss,
- * #choices), so a link can open one.
+ * the design's benchmarks.js from the valli team's benchmark files (data/benchmarks/v2/*.csv, read by benchdata.ts).
+ * A tab swaps its slide in place, as do ← and →; the URL hash names the slide (#leaderboard, #accuracy,
+ * #calibration), so a link can open one.
  */
 
 const pad = 'clamp(16px, 4vw, 56px)';
 
 const PAGES = [
   { key: 'leaderboard', label: 'Leaderboard' },
-  { key: 'cells', label: 'Every setting' },
-  { key: 'loss', label: 'Loss' },
-  { key: 'choices', label: 'Choices' },
+  { key: 'accuracy', label: 'Accuracy' },
+  { key: 'calibration', label: 'Calibration' },
 ];
 
 export default function Benchmarks() {
@@ -57,6 +56,12 @@ export default function Benchmarks() {
     //   if (!alive || !benchRef.current) return;
     //   const kill = B.mountBenchmarks(benchRef.current, data.default);
     //   if (kill) kills.push(kill);
+    // }).catch((e) => console.error(e));
+    // valli 1.0's first published benchmark (valli @ 300e323), kept as a backup the same way: data/benchmarks/v1/ read
+    // by benchdata.v1.ts, drawn by fx/benchmarks.v1.js as four slides (Leaderboard, Every setting, Loss, Choices).
+    // Promise.all([import('./fx/benchmarks.v1.js'), import('./benchdata.v1').then((D) => D.loadBenchmarks())]).then(([B, data]) => {
+    //   if (!alive || !benchRef.current) return;
+    //   viewRef.current = B.mountBenchmarks(benchRef.current, data, { page: pageRef.current });
     // }).catch((e) => console.error(e));
     Promise.all([import('./fx/benchmarks.js'), import('./benchdata').then((D) => D.loadBenchmarks())]).then(([B, data]) => {
       if (!alive || !benchRef.current) return;
