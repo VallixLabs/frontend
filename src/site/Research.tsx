@@ -5,7 +5,8 @@ import { usePageMeta } from './seo';
 
 /**
  * "Research & Benchmarks", ported from the Claude Design file `Research.dc.html`: the benchmark section (the
- * design's benchmarks.js, fed from data/benchmarks.json: the valli benchmark export) and the list of papers.
+ * design's benchmarks.js, fed from valli 1.0's published benchmark: data/benchmarks/v1/*.csv, read by
+ * benchdata.ts) and the list of papers.
  */
 
 const pad = 'clamp(16px, 4vw, 56px)';
@@ -37,9 +38,17 @@ export default function Research() {
     scrollTo(0, 0);
     let alive = true;
     const kills: (() => void)[] = [];
-    Promise.all([import('./fx/benchmarks.js'), import('./data/benchmarks.json')]).then(([B, data]) => {
+    // Previous benchmark (valli @ 9c677da, before valli 1.0), kept as a backup: it read data/benchmarks.json (built by
+    // scripts/export_benchmarks.py; its source files are now in data/benchmarks/v0/) and drew it with the old
+    // renderer, fx/benchmarks.v0.js.
+    // Promise.all([import('./fx/benchmarks.v0.js'), import('./data/benchmarks.json')]).then(([B, data]) => {
+    //   if (!alive || !benchRef.current) return;
+    //   const kill = B.mountBenchmarks(benchRef.current, data.default);
+    //   if (kill) kills.push(kill);
+    // }).catch((e) => console.error(e));
+    Promise.all([import('./fx/benchmarks.js'), import('./benchdata').then((D) => D.loadBenchmarks())]).then(([B, data]) => {
       if (!alive || !benchRef.current) return;
-      const kill = B.mountBenchmarks(benchRef.current, data.default);
+      const kill = B.mountBenchmarks(benchRef.current, data);
       if (kill) kills.push(kill);
     }).catch((e) => console.error(e));
     import('./fx/vine-art.js').then((V) => { if (alive && footerRef.current) kills.push(V.footerVines(footerRef.current)); }).catch((e) => console.error(e));

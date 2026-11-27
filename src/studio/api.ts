@@ -97,8 +97,8 @@ export type PredictModel = (typeof PREDICT_MODELS)[number]['id'];
 const BAKE_STAGES: [string, string][] = [
   ['preparing the table', 'Reading your table'],
   ['PriorFM proposes generators', 'Working out what produced it'],
-  ['probing the generators', 'Testing candidate priors'],
-  ['fine-tuning Kumo-Tabular', 'Building your model'],
+  ['testing the generators with short fine-tunes', 'Testing candidate priors'],
+  ['choosing one model', 'Choosing your model'],
   ['checking on held-out rows', 'Checking it on your rows'],
 ];
 

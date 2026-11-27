@@ -224,8 +224,15 @@ export default function Home() {
       if (alive && accessGridRef.current) kills.push(m.accessGrid(accessGridRef.current, { eventTarget: accessRef.current ?? undefined }));
     }).catch((e) => console.error(e));
     import('./fx/vine-art.js').then((V) => { if (alive && footerRef.current) kills.push(V.footerVines(footerRef.current)); }).catch((e) => console.error(e));
-    Promise.all([import('./fx/bench-fig1.js'), import('./data/hero.json')]).then(([m, heroData]) => {
-      if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData.default }); if (playHeroWhenReady) hero.play(); }
+    // Previous benchmark (valli @ 9c677da, before valli 1.0), kept as a backup: the chart read data/hero.json (built by
+    // scripts/export_benchmarks.py; its source files are now in data/benchmarks/v0/) with the old renderer,
+    // fx/bench-fig1.v0.js.
+    // Promise.all([import('./fx/bench-fig1.v0.js'), import('./data/hero.json')]).then(([m, heroData]) => {
+    //   if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData.default }); if (playHeroWhenReady) hero.play(); }
+    //   done('hero');
+    // }).catch((e) => { console.error(e); done('hero'); });
+    Promise.all([import('./fx/bench-fig1.js'), import('./benchdata').then((D) => D.loadBenchmarks().then(D.heroData))]).then(([m, heroData]) => {
+      if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData }); if (playHeroWhenReady) hero.play(); }
       done('hero');
     }).catch((e) => { console.error(e); done('hero'); });
     import('./fx/tree-scene.js').then((m) => {

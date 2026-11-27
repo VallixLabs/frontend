@@ -1,0 +1,76 @@
+benchmark,table,chosen,kind,n0,fine_tune_steps
+business,ames,generic,generic,200.0,830
+business,ccpp,pool,pool,200.0,0
+business,churn,pool,pool,200.0,0
+business,polish,graft,graft,inf,200
+business,rossmann,pool,pool,inf,0
+business,shoppers,pool,pool,200.0,0
+scientific,insurance,pool,pool,inf,0
+scientific,mackey_glass,soup,soup,200.0,200
+scientific,pv,pool,pool,inf,0
+scientific,radon,cand4,PriorFM generator,inf,830
+scientific,selenium,cand4,PriorFM generator,inf,830
+scientific,wind,graft,graft,inf,700
+synthetic,syn_causal_sensitivity_w50_d0,cand8,PriorFM generator,inf,830
+synthetic,syn_ifbo_ftpfn_w50_d2,cand0,PriorFM generator,inf,830
+synthetic,syn_s3_001_w50,cand6,PriorFM generator,200.0,330
+synthetic,syn_s3_002_w50,cand12,PriorFM generator,25.0,330
+synthetic,syn_s3_005_w50,graft,graft,1000.0,200
+synthetic,syn_s3_006_w50,cand3,PriorFM generator,25.0,330
+synthetic,syn_s3_007_w5,pool,pool,1000.0,0
+synthetic,syn_s3_009_w5,graft,graft,inf,700
+synthetic,syn_s3_010_w20,cand0,PriorFM generator,inf,830
+synthetic,syn_s3_013_w5,soup,soup,inf,200
+synthetic,syn_s3_017_w20,graft,graft,inf,200
+synthetic,syn_s3_018_w20,cand0,PriorFM generator,1000.0,830
+synthetic,syn_s3_019_w5,pool,pool,inf,0
+synthetic,syn_s3_020_w5,cand4,PriorFM generator,200.0,330
+synthetic,syn_s3_021_w50,cand7,PriorFM generator,inf,830
+synthetic,syn_s3_023_w50,cand3,PriorFM generator,inf,330
+synthetic,syn_s3_024_w20,cand0,PriorFM generator,inf,330
+synthetic,syn_s3_025_w5,pool,pool,inf,0
+synthetic,syn_s3_027_w20,cand26,PriorFM generator,inf,330
+synthetic,syn_s3_030_w5,cand3,PriorFM generator,inf,830
+synthetic,syn_tabforest_cuts_w50_d3,cand23,PriorFM generator,inf,330
+synthetic,syn_tabicl_tree_scm_w20_d3v2,cand0,PriorFM generator,200.0,330
+synthetic,syn_tabpfn_gp_w50_d0,graft,graft,200.0,200
+synthetic,syn_ticl_step_function_w50_d0,soup,soup,inf,700
+tabarena,ta46904,soup,soup,200.0,700
+tabarena,ta46905v2,pool,pool,inf,0
+tabarena,ta46906,graft,graft,25.0,200
+tabarena,ta46907,cand9,PriorFM generator,inf,330
+tabarena,ta46911,cand4,PriorFM generator,200.0,330
+tabarena,ta46913,graft,graft,inf,200
+tabarena,ta46915,soup,soup,inf,200
+tabarena,ta46916,pool,pool,inf,0
+tabarena,ta46917,soup,soup,25.0,700
+tabarena,ta46918,cand0,PriorFM generator,200.0,330
+tabarena,ta46919,graft,graft,1000.0,200
+tabarena,ta46920v2,soup,soup,25.0,200
+tabarena,ta46921,pool,pool,200.0,0
+tabarena,ta46923,pool,pool,200.0,0
+tabarena,ta46924,pool,pool,25.0,0
+tabarena,ta46927v2,cand2,PriorFM generator,25.0,830
+tabarena,ta46928,pool,pool,inf,0
+tabarena,ta46930,cand3,PriorFM generator,200.0,330
+tabarena,ta46931,cand19,PriorFM generator,1000.0,330
+tabarena,ta46934,pool,pool,1000.0,0
+tabarena,ta46935v2,cand0,PriorFM generator,inf,830
+tabarena,ta46937,soup,soup,inf,200
+tabarena,ta46938,graft,graft,inf,200
+tabarena,ta46940v2,cand5,PriorFM generator,1000.0,330
+tabarena,ta46941,cand0,PriorFM generator,200.0,830
+tabarena,ta46947,graft,graft,25.0,200
+tabarena,ta46949,graft,graft,200.0,700
+tabarena,ta46950v2,pool,pool,inf,0
+tabarena,ta46952,cand7,PriorFM generator,1000.0,330
+tabarena,ta46955,cand29,PriorFM generator,200.0,330
+tabarena,ta46956,soup,soup,inf,200
+tabarena,ta46958,soup,soup,25.0,200
+tabarena,ta46960,cand4,PriorFM generator,25.0,330
+tabarena,ta46961,pool,pool,inf,0
+tabarena,ta46962v2,pool,pool,inf,0
+tabarena,ta46963,pool,pool,25.0,0
+tabarena,ta46964,pool,pool,inf,0
+tabarena,ta46969,cand5,PriorFM generator,200.0,330
+tabarena,ta46979v2,graft,graft,1000.0,200

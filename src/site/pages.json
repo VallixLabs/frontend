@@ -7,7 +7,7 @@
     },
     "/research": {
       "title": "Research & Benchmarks | Vallix Labs",
-      "description": "Valli benchmarked against released tabular models on synthetic tables, TabArena and real scientific datasets: leaderboards, accuracy and calibration at 25 to 1,000 labelled rows."
+      "description": "Valli 1.0 benchmarked against released tabular models on TabArena, real scientific and business tables and synthetic tables: its place in 48 settings at 8 to 200 labelled rows."
     },
     "/playground": {
       "title": "Playground | Vallix Labs",

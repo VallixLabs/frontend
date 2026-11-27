@@ -1,0 +1,62 @@
+model_id,family,environment,parameters
+catboost,GBDT,classic,
+catboost_tuned,GBDT,classic,
+causilo,TFM (Nums AI),tabtune,73159633.0
+domain,domain model,classic,
+ebm,GAM/GBDT,classic,
+exaone_tabular,TFM (LG AI),exaone,
+extra_trees,bagged trees,classic,
+gp,kernel,classic,
+iec_bins,domain model,classic,
+iltm,TFM (hypernetwork),tabtune,
+knn,neighbours,classic,
+kumo_small_ft_cand0_f1000,ours,,
+kumo_small_ft_cand1_f1000,ours,,
+kumo_small_ft_cand2_f1000,ours,,
+kumo_small_ft_cand3_f1000,ours,,
+kumo_small_ft_generic_f1000,ours,,
+kumo_tabular,TFM (NVIDIA),kumo,
+kumo_tabular_medium,TFM (NVIDIA),kumo,
+kumo_tabular_small,TFM (NVIDIA),kumo,
+lightgbm,GBDT,classic,
+lightgbm_tuned,GBDT,classic,
+limix_16m,TFM,limix,16526413.0
+limix_2,TFM,limix,406232101.0
+limix_2m,TFM,limix,2377838.0
+linear,linear,classic,
+mitra_v1,TFM,mitra,75670026.0
+mitra_v2,TFM,mitra,76684776.0
+nano_m_t300000_generic,ours,,
+nano_m_t300000_priorfm,ours,,
+nano_m_t300000_tabpfn_prior,ours,,
+nano_m_t300000_true,ours,,
+nano_r_t300000_generic,ours,,
+nano_r_t300000_priorfm,ours,,
+nano_r_t300000_tabpfn_prior,ours,,
+nano_r_t300000_true,ours,,
+ngboost,GBDT,classic,
+orion_bix,TFM (Lexsi Labs),tabtune,27051666.0
+orion_msp,TFM (Lexsi Labs),tabtune,43948706.0
+orion_msp_v1_5,TFM (Lexsi Labs),tabtune,
+perpetual,GBDT,classic,
+random_forest,bagged trees,classic,
+realmlp,deep (trained per task),classic,
+realtabpfn_v2_5,TFM,tabpfn,
+tabdpt,TFM (real-data pretrained),tabdpt,
+tabfm_v1_0,TFM (Google),tabfm,
+tabfm_v1_1,TFM (Google),tabfm,
+tabicl_v1_1,TFM,tabicl,27051666.0
+tabicl_v2,TFM,tabicl,28544991.0
+tabldm,TFM (Xiaomi),tabtune,141158001.0
+tabm,deep (trained per task),classic,
+tabpfn_v2,TFM,tabpfn,11091865.0
+tabpfn_v2_5,TFM,tabpfn,
+tabpfn_v2_6,TFM,tabpfn,
+tabpfn_v3,TFM,tabpfn,
+tabpfn_v3_5,TFM,tabpfn,
+tabstar,TFM (text-aware),tabstar,47263874.0
+tabswift,TFM,tabswift,8203211.0
+trivial,reference (ignores X),classic,
+xgboost,GBDT,classic,
+xgboost_tuned,GBDT,classic,
+xrfm,kernel (RFM),classic,

@@ -335,7 +335,7 @@ export default function StudioPage() {
   // ---------------------------------------------------------------- column to predict
   const chooseTarget = async (name: string) => {
     if (name === target || busy) return;
-    if (baked && !window.confirm(`Valli baked a model for predicting ${target}. Predicting ${name} instead discards that model, and baking a new one takes 15 to 20 minutes. Change the column?`)) return;
+    if (baked && !window.confirm(`Valli baked a model for predicting ${target}. Predicting ${name} instead discards that model, and baking a new one takes about 30 minutes. Change the column?`)) return;
     const id = pid, g = genOf(id), r0 = run;
     // the server drops a run's result and bake when its target changes
     patch(id, { target: name, targetErr: '', pred: { kind: 'idle' }, bake: { kind: 'idle' }, bakeTarget: '' });
@@ -507,10 +507,10 @@ export default function StudioPage() {
 
   const showBakeBox = !!chosen.needsBake && (bake.kind === 'idle' || bake.kind === 'failed');
   const bakeNote = !table
-    ? (file ? 'Preview the table first. ' : 'Add a table first. ') + 'Valli bakes a model fitted to it before it predicts, which usually takes 15 to 20 minutes.'
+    ? (file ? 'Preview the table first. ' : 'Add a table first. ') + 'Valli bakes a model fitted to it before it predicts, which usually takes about 30 minutes.'
     : valliRefusal ? sentence(valliRefusal)
     : valliDown ? 'Valli isn’t answering right now, so it can’t bake. Try again later, or pick another model.'
-    : `Valli bakes a model fitted to this table for predicting ${target || 'the chosen column'}, then predicts with it. A bake usually takes 15 to 20 minutes, and you can start two a day.`;
+    : `Valli bakes a model fitted to this table for predicting ${target || 'the chosen column'}, then predicts with it. A bake usually takes about 30 minutes, and you can start two a day.`;
 
   const hint = (() => {
     if (pred.kind === 'running' || P || showBakeBox) return '';
@@ -781,7 +781,7 @@ export default function StudioPage() {
                   </div>
                   <svg ref={vineRef} viewBox="0 0 340 46" aria-hidden="true" style={{ display: 'block', width: '100%', height: 'auto', overflow: 'visible' }}><path d={VINE} fill="none" stroke="#cfccc5" strokeWidth="1.4" strokeDasharray="2 5" strokeLinecap="round" /></svg>
                   <div style={{ fontSize: 12.5, lineHeight: 1.45, color: '#5d5a54' }}>
-                    {cur.bakeT0 ? `Elapsed ${mmss(Math.max(0, now - cur.bakeT0) / 1000)} · ` : ''}usually 15 to 20 minutes. You can work in other projects meanwhile.
+                    {cur.bakeT0 ? `Elapsed ${mmss(Math.max(0, now - cur.bakeT0) / 1000)} · ` : ''}usually about 30 minutes. You can work in other projects meanwhile.
                   </div>
                 </div>
               )}
