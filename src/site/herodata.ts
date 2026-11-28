@@ -1,5 +1,5 @@
 /**
- * The landing chart's numbers: the valli team's hero (github VallixLabs/valli @ 79b7127, benchmarks/raw/hero_v2/),
+ * The landing chart's numbers: the valli team's hero (github VallixLabs/valli @ cad98d6, benchmarks/raw/hero_v2/),
  * copied verbatim into data/benchmarks/v2/hero_v2/ and read here as CSV at run time (a lazy `?raw` import, so it loads
  * with the landing page only):
  *   hero_hover.csv   one row per model × quality measure (`metric`: elo, avg_rank, accuracy, auc) at 50 labelled rows:
@@ -18,9 +18,9 @@ export const HERO_METRIC = 'elo';
 
 /** What y and x mean, one line each, as under the team's hero_v2/hero.png (FRONTEND.source.md: "Below the chart:
  *  only what x and y mean"). The short forms are for phones. */
-export const Y_MEANS = 'y — Elo: from all head-to-head comparisons among the in-context models on the same held-out rows (lower log loss or CRPS wins), as on TabArena; the field’s average is 1,000. 50 labelled rows per table; held-out rows of real-world tables (TabArena, real scientific, real business).';
+export const Y_MEANS = 'y — Elo with random forest = 1,000, as on TabArena: from all head-to-head comparisons on the same held-out rows among every model we ran, incl. tuned classical baselines (lower log loss or CRPS wins). 50 labelled rows per table; held-out rows of real-world tables (TabArena, real scientific, real business).';
 export const X_MEANS = 'x — GPU-hours to train the model, in H100 equivalents: as published, otherwise estimated from parameters × training tables.';
-export const Y_SHORT = 'y — Elo from head-to-head comparisons on held-out rows of real-world tables, 50 labelled rows per table; field average 1,000.';
+export const Y_SHORT = 'y — Elo with random forest = 1,000 (as on TabArena), from head-to-head comparisons on held-out rows of real-world tables, 50 labelled rows per table.';
 export const X_SHORT = 'x — GPU-hours to train, in H100 equivalents: published, or estimated.';
 
 /** Labelled rows of each table valli's set-up may use, which the other models do not see (hero/SOURCES.source.md,

@@ -5,40 +5,49 @@ best-known in-context tabular foundation models and valli. Redraw it from the da
 three short lines in `hero_hover.csv` (`hover_1`: name · company, `hover_2`: H100-hours to train, published or
 estimated, `hover_3`: Elo). See `FRONTEND.md` for all pages.
 
+> A leakage audit of valli's training data (could any evaluation table have been seen during valli's build?) is in
+> progress. If it finds leaked tables, these numbers will be recomputed without them and re-pushed.
+
 - **x:** GPU-hours to train the model, in H100 equivalents: published where available, otherwise estimated from
   parameters × training tables (`cost.csv`, inputs and sources in `cost_inputs.csv`).
-- **y (hero):** Elo, as on TabArena: fitted to every head-to-head comparison among the in-context models on the same
-  held-out rows (lower log loss for classification, lower CRPS for regression wins). Field average = 1,000.
-  50 real-world tables (TabArena, real scientific, real business); each table counts equally within its benchmark,
-  each benchmark equally overall.
-- `alternates/`: the same chart with average rank, average accuracy and average ROC-AUC.
-- valli is marked with dotted lines to both axes. Hover: three short lines per model (`hero_hover.csv`, `hover_1..3`).
+- **y (hero): Elo with random forest = 1,000, the convention of the TabArena leaderboard** (and of the TALENT boards
+  in recent reports). Fitted to every head-to-head comparison on the same held-out rows among every model we ran
+  (49, incl. tuned classical baselines; lower log loss for classification, lower CRPS for regression wins), weighted
+  so each table counts equally within its benchmark and each benchmark one third. 50 real-world tables (TabArena,
+  real scientific, real business). `metrics_m50.csv`, field `all`.
+- `alternates/`: the same chart with Elo among the in-context models only (1,000 = their average,
+  `hero_elo_m50_incontext`), average rank, average accuracy and average ROC-AUC.
+- valli is marked with dotted lines to both axes.
 
 **What Elo is.** A rating from chess. Every time two models are scored on the same held-out split of the same
 table, the one with the lower error "wins". Elo turns all those wins and losses into one number per model so that
 the difference between two ratings predicts how often one beats the other:
 P(A beats B) = 1 / (1 + 10^(−(Elo_A − Elo_B) / 400)). A 100-point gap means the higher model wins about 64% of the
-time; 200 points, about 76%. valli (1,236) against TabPFN-3.5 or Kumo-Tabular L (1,145): +91, so valli is expected to
+time; 200 points, about 76%. valli (1,420) against TabPFN-3.5 or Kumo-Tabular L (1,327): +93, so valli is expected to
 win about 63% of head-to-head comparisons with either.
 
-**The hero's Elo is not an average of three benchmark Elos.** It is one Elo fitted to all comparisons from the three
-benchmarks together, weighted so that each benchmark counts one third and each table counts equally within its
-benchmark. Per benchmark (each fitted on its own, `metrics_m50.csv`, scope column):
+**The hero's Elo is one fit over all three benchmarks**, not an average of three. Fitted per benchmark (random forest
+= 1,000 in each):
 
 | benchmark | tables | valli | best other | Kumo-Tabular S |
 |---|---|---|---|---|
-| all three | 50 | **1,236** [1,200, 1,277] | TabPFN-3.5 1,145 | 1,093 |
-| TabArena | 39 | **1,204** [1,178, 1,239] | TabPFN-3.5 1,153 | 1,071 |
-| real scientific | 5 | **1,317** [1,226, 1,410] | TabPFN-3 1,228 | 1,145 |
-| real business | 6 | **1,223** [1,153, 1,334] | Kumo-Tabular L 1,138 | 1,088 |
+| all three | 50 | **1,420** [1,364, 1,496] | TabPFN-3.5 1,327 | 1,285 |
+| TabArena | 39 | **1,337** [1,260, 1,409] | TabPFN-3.5 1,290 | 1,206 |
+| real scientific | 5 | **1,457** [1,379, 1,699] | TabPFN-3 1,373 | 1,306 |
+| real business | 6 | **1,489** [1,357, 1,729] | Kumo-Tabular L 1,402 | 1,362 |
 
-All numbers with 95% intervals: `metrics_m50.csv` (scope × task × field × model × metric).
+Every model on the hero is above random forest; on this scale XGBoost is 886 and LightGBM 821 at 50 rows (with so
+few rows, tree models have little to learn from).
+
+Elo values are not comparable with the public TabArena leaderboard: it gives each model the whole training fold
+(usually thousands of rows), scores binary tasks by ROC-AUC and regression by RMSE, and has a different pool. Only
+orderings can be compared; at 1,000 labelled rows on TabArena's tables our ordering matches the leaderboard's.
 
 ## What the numbers say at 50 labelled rows (in-context models)
 
 | measure | valli | best other model |
 |---|---|---|
-| Elo | **1,236** [1,200, 1,277] | TabPFN-3.5 1,145, Kumo-Tabular L 1,145 |
+| Elo (random forest = 1,000) | **1,420** [1,364, 1,496] | TabPFN-3.5 1,327, Kumo-Tabular L 1,327 |
 | average rank (1 = best) | **6.5** | TabPFN-3.5 8.9 |
 | accuracy (classification) | 0.810 (tied first) | TabPFN v2 0.810 |
 | ROC-AUC (classification) | 0.769 (6th; top six within 0.004) | LimiX-2-1016 0.773 |

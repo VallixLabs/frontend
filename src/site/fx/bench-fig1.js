@@ -1,7 +1,7 @@
 // Fig. 01: quality (Elo) against the compute it took to build each model: the valli team's hero
 // (valli benchmarks/raw/hero_v2/hero.png), drawn in the design's chart language, laid out to fill its container.
 // The numbers are opt.data (loadHero() in ../herodata.ts, data/benchmarks/v2/hero_v2/hero_hover.csv): y = Elo at 50
-// labelled rows among the in-context models, x = H100-equivalent GPU-hours to train the model, as published or
+// labelled rows (random forest = 1,000, as on TabArena), x = H100-equivalent GPU-hours to train the model, as published or
 // estimated. As the team's spec asks (hero_v2/FRONTEND.source.md): in the chart only the points, the model names, the
 // frontier line and valli with dotted lines to the axes; below it what y and x mean; on hover the three short lines of
 // hero_hover.csv. The one more line below it is the fairness note the team's hero/SOURCES.source.md asks for.

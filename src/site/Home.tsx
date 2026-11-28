@@ -243,7 +243,7 @@ export default function Home() {
     //   if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData }); if (playHeroWhenReady) hero.play(); }
     //   done('hero');
     // }).catch((e) => { console.error(e); done('hero'); });
-    // The valli team's hero (valli @ 79b7127, benchmarks/raw/hero_v2/, copied to data/benchmarks/v2/hero_v2/): Elo at
+    // The valli team's hero (valli @ cad98d6, benchmarks/raw/hero_v2/, copied to data/benchmarks/v2/hero_v2/): Elo at
     // 50 labelled rows against compute to build each model.
     Promise.all([import('./fx/bench-fig1.js'), import('./herodata').then((D) => D.loadHero())]).then(([m, heroData]) => {
       if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData }); if (playHeroWhenReady) hero.play(); }
