@@ -1,12 +1,13 @@
 /**
- * The landing chart's numbers: the valli team's hero (github VallixLabs/valli @ cad98d6, benchmarks/raw/hero_v2/),
+ * The landing chart's numbers: the valli team's hero (github VallixLabs/valli @ 9448147, benchmarks/raw/hero_v2/),
  * copied verbatim into data/benchmarks/v2/hero_v2/ and read here as CSV at run time (a lazy `?raw` import, so it loads
  * with the landing page only):
  *   hero_hover.csv   one row per model × quality measure (`metric`: elo, avg_rank, accuracy, auc) at 50 labelled rows:
  *                    y with its 95% interval, x = compute to build the model (H100-equivalent GPU-hours, published or
  *                    estimated, with a range), and the three short hover lines (`hover_1..3`)
- * How to show it: hero_v2/FRONTEND.source.md ("Hero"); what the numbers mean: hero_v2/README.source.md. Nothing here
- * invents a number: rows are parsed and passed on as they are.
+ * How the team draws it: hero/grid/make_hero_grid.py (PriorFM repo); their spec: hero_v2/FRONTEND.source.md ("Hero");
+ * what the numbers mean: hero_v2/README.source.md. Nothing here invents a number: rows are parsed and passed on as they
+ * are; the only thing added is the company line over each name (`by`, from the file's `company` column).
  *
  * The previous chart (win rate, data/benchmarks/v2/hero/) is kept, not imported, in herodata.winrate.ts.
  */
@@ -16,19 +17,15 @@ export const OURS = 'kumo_small_pst1';   // valli's id in the hero files (name: 
 /** The quality measure on y. README.source.md: "That is why the hero uses Elo." */
 export const HERO_METRIC = 'elo';
 
-/** What y and x mean, one line each, as under the team's hero_v2/hero.png (FRONTEND.source.md: "Below the chart:
- *  only what x and y mean"). The short forms are for phones. */
-export const Y_MEANS = 'y — Elo with random forest = 1,000, as on TabArena: from all head-to-head comparisons on the same held-out rows among every model we ran, incl. tuned classical baselines (lower log loss or CRPS wins). 50 labelled rows per table; held-out rows of real-world tables (TabArena, real scientific, real business).';
-export const X_MEANS = 'x — GPU-hours to train the model, in H100 equivalents: as published, otherwise estimated from parameters × training tables.';
-export const Y_SHORT = 'y — Elo with random forest = 1,000 (as on TabArena), from head-to-head comparisons on held-out rows of real-world tables, 50 labelled rows per table.';
-export const X_SHORT = 'x — GPU-hours to train, in H100 equivalents: published, or estimated.';
-
-/** Labelled rows of each table valli's set-up may use, which the other models do not see (hero/SOURCES.source.md,
- *  "Known asymmetry": "valli sets aside up to 1,000 labelled rows of each table … This is stated on the figure."). */
-export const VALLI_SETUP_ROWS = 1000;
+/** The company as the chart names it, where it is shorter than the file's `company` (the hover keeps the full one). */
+const BRAND: Record<string, string> = { 'Google Research': 'Google', 'Stable AI & Tsinghua University': 'Stable AI & Tsinghua' };
+/** "NVIDIA’s", "Prior Labs’", "Google’s": the line written in bold over each model's name. */
+const possessive = (s: string) => (s.endsWith('s') ? s + '’' : s + '’s');
 
 export type HeroModel = {
   id: string; n: string; company: string; ours: boolean;
+  /** the company line over the name on the chart, e.g. "NVIDIA’s" */
+  by: string;
   /** the quality measure at `m` labelled rows, with its 95% interval */
   y: number; yLo: number; yHi: number;
   /** compute to build, H100-equivalent GPU-hours, with its range */
@@ -38,7 +35,6 @@ export type HeroModel = {
 };
 export type HeroData = {
   metric: string; m: number; models: HeroModel[];
-  yMeans: string; xMeans: string; yShort: string; xShort: string; setupRows: number;
 };
 
 /** RFC 4180 CSV (quoted fields allowed) -> rows of named text fields. Refuses a file without the expected columns. */
@@ -76,11 +72,11 @@ export function buildHero(hoverCsv: string, metric = HERO_METRIC): HeroData {
   if (new Set(rows.map((r) => r.model)).size !== rows.length) throw new Error(`hero_hover.csv: a model twice for ${metric}`);
   if (!rows.some((r) => r.model === OURS)) throw new Error('hero_hover.csv: no row for valli');
   const models = rows.map((r) => ({
-    id: r.model, n: r.name, company: r.company, ours: r.model === OURS,
+    id: r.model, n: r.name, company: r.company, ours: r.model === OURS, by: possessive(BRAND[r.company] ?? r.company),
     y: num(r.y), yLo: num(r.y_lo), yHi: num(r.y_hi), x: num(r.x), xLo: num(r.x_lo), xHi: num(r.x_hi),
     hover: [r.hover_1, r.hover_2, r.hover_3] as [string, string, string],
   }));
-  return { metric, m: ms[0], models, yMeans: Y_MEANS, xMeans: X_MEANS, yShort: Y_SHORT, xShort: X_SHORT, setupRows: VALLI_SETUP_ROWS };
+  return { metric, m: ms[0], models };
 }
 
 let loaded: Promise<HeroData> | undefined;

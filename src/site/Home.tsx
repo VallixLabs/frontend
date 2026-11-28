@@ -57,6 +57,7 @@ export default function Home() {
   const navLogoRef = useRef<HTMLAnchorElement>(null);
   const heroTextRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
+  const heroProbeRef = useRef<HTMLDivElement>(null);
   const treeRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -118,6 +119,31 @@ export default function Home() {
       [{ opacity: 0, transform: 'translateY(10px)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
       { duration: 650, delay: k * 90, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both' }));
   }, [ind, exRefs]);
+
+  // ---- the hero chart's size: fixed proportions at every page size ----
+  // 2:1 on wide screens (the team's figure, make_hero_grid.py: 14 × 7 in), 3:2 on tablets, 7:10 on phones. As wide as
+  // the page allows, but no wider than fits under the hero text in one screen (100svh, measured by the probe); never
+  // narrower than a share of the page, so on a short window the hero grows and the chart runs below the fold instead of
+  // shrinking to a strip. The chart (fx/bench-fig1.js) redraws itself at the new size.
+  useEffect(() => {
+    const host = heroRef.current, text = heroTextRef.current, probe = heroProbeRef.current, sec = host?.parentElement;
+    if (!host || !text || !probe || !sec) return;
+    const fit = () => {
+      const cs = getComputedStyle(sec);
+      const availW = Math.min(1400, sec.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+      const [ratio, floor] = availW >= 900 ? [2, 0.7] : availW >= 560 ? [1.5, 0.8] : [0.7, 1];
+      const availH = Math.max(560, probe.clientHeight) - host.offsetTop - parseFloat(cs.paddingBottom);
+      const w = Math.round(Math.min(availW, Math.max(availW * floor, availH * ratio)));
+      host.style.width = w + 'px';
+      host.style.height = Math.round(w / ratio) + 'px';
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(text);
+    addEventListener('resize', fit);
+    document.fonts?.ready.then(fit);
+    return () => { ro.disconnect(); removeEventListener('resize', fit); };
+  }, []);
 
   // ---- loader, hero figure, tree, access grid, footer vines ----
   useEffect(() => {
@@ -243,7 +269,7 @@ export default function Home() {
     //   if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData }); if (playHeroWhenReady) hero.play(); }
     //   done('hero');
     // }).catch((e) => { console.error(e); done('hero'); });
-    // The valli team's hero (valli @ cad98d6, benchmarks/raw/hero_v2/, copied to data/benchmarks/v2/hero_v2/): Elo at
+    // The valli team's hero (valli @ 9448147, benchmarks/raw/hero_v2/, copied to data/benchmarks/v2/hero_v2/): Elo at
     // 50 labelled rows against compute to build each model.
     Promise.all([import('./fx/bench-fig1.js'), import('./herodata').then((D) => D.loadHero())]).then(([m, heroData]) => {
       if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData }); if (playHeroWhenReady) hero.play(); }
@@ -272,11 +298,11 @@ export default function Home() {
 
       <SiteHeader page="home" logoRef={navLogoRef} />
 
-      <section id="top" style={{ position: 'relative', height: '100svh', minHeight: 560, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: `84px ${pad} 20px`, background: 'radial-gradient(130% 62% at 50% 0%, #d9d8d3 0%, #e8e7e2 40%, #f6f5f2 78%)', textAlign: 'center' }}>
+      <section id="top" style={{ position: 'relative', minHeight: 'max(100svh, 560px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: `84px ${pad} 20px`, background: 'radial-gradient(130% 62% at 50% 0%, #d9d8d3 0%, #e8e7e2 40%, #f6f5f2 78%)', textAlign: 'center' }}>
         <div ref={heroTextRef} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <h1 style={{ margin: 0, fontSize: 'clamp(28px, min(4.4vw, 6.2vh), 60px)', lineHeight: 1.08, fontWeight: 500, letterSpacing: '-0.035em' }}><span style={{ color: green }}>Tabular Models.</span> For your problem.<br className="vx-br" /> From your data. At <span style={{ color: green }}>our speed.</span></h1>
           <p style={{ margin: '14px 0 0', maxWidth: '34em', fontSize: 'clamp(16px, 4.2vw, 18px)', lineHeight: 1.5, color: '#3e3c38', textWrap: 'balance' }}>A lab for task-specific, scale-adaptive, fast-inference<br className="vx-br" /> Tabular foundation models that build themselves.</p>
-          <p style={{ margin: '8px 0 0', maxWidth: '34em', fontSize: 'clamp(14.5px, 3.8vw, 16px)', lineHeight: 1.55, color: '#6c6963', textWrap: 'balance' }}>Get your own tabular foundation model in a few clicks, and<br className="vx-br" /> predict without limits.</p>
+          <p style={{ margin: '8px 0 0', maxWidth: '34em', fontSize: 'clamp(14.5px, 3.8vw, 16px)', lineHeight: 1.55, color: '#6c6963', textWrap: 'balance' }}>Get your own tabular foundation model in a click, and<br className="vx-br" /> predict without limits.</p>
           <div style={{ display: 'flex', justifyContent: 'center', marginTop: 20 }}>
             <Link to="/login" className="vx-btn-dark" style={{ display: 'flex', alignItems: 'center', gap: 22, padding: '10px 12px 10px 18px', borderRadius: 999, fontSize: 14.5, fontWeight: 500 }}>
               <span>Get access</span>
@@ -284,7 +310,8 @@ export default function Home() {
             </Link>
           </div>
         </div>
-        <div ref={heroRef} style={{ position: 'relative', flex: '1 1 0', minHeight: 220, width: '100%', maxWidth: 1400, margin: '14px auto 0' }} />
+        <div ref={heroProbeRef} aria-hidden="true" style={{ position: 'absolute', top: 0, left: 0, width: 0, height: '100svh', visibility: 'hidden', pointerEvents: 'none' }} />
+        <div ref={heroRef} style={{ position: 'relative', flex: 'none', width: '100%', maxWidth: 1400, aspectRatio: '2 / 1', margin: '14px auto 0' }} />
       </section>
 
       <section id="ecosystem" ref={treeRef} style={{ position: 'relative', height: '640vh', background: '#f6f5f2', marginTop: 120 }}>

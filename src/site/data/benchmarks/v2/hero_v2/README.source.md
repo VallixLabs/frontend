@@ -5,8 +5,13 @@ best-known in-context tabular foundation models and valli. Redraw it from the da
 three short lines in `hero_hover.csv` (`hover_1`: name · company, `hover_2`: H100-hours to train, published or
 estimated, `hover_3`: Elo). See `FRONTEND.md` for all pages.
 
-> A leakage audit of valli's training data (could any evaluation table have been seen during valli's build?) is in
-> progress. If it finds leaked tables, these numbers will be recomputed without them and re-pushed.
+> **Leakage audit (28 Nov 2026):** none of the 50 evaluation tables has rows in the real-table data of the model valli
+> serves for it (checked by dataset id, alias, name, columns, shape and row content; the 75-id exclusion list was
+> applied). Two tables (ames, ta46964) were seen indirectly by the PriorFM network during its own training, but the
+> models valli serves for them did not train on them. Without those two tables valli is still first: Elo 1,396 (+90
+> over the next model); without all 8 tables whose check is weaker, 1,404 (+73). The content check cannot detect
+> rescaled or re-encoded copies, and Kumo-Tabular S's own pretraining data (shared by every Kumo model) was not
+> audited. Full audit: PriorFM repo, `hero/leakage/AUDIT.md`.
 
 - **x:** GPU-hours to train the model, in H100 equivalents: published where available, otherwise estimated from
   parameters × training tables (`cost.csv`, inputs and sources in `cost_inputs.csv`).

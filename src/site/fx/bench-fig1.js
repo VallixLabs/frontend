@@ -1,17 +1,19 @@
-// Fig. 01: quality (Elo) against the compute it took to build each model: the valli team's hero
-// (valli benchmarks/raw/hero_v2/hero.png), drawn in the design's chart language, laid out to fill its container.
-// The numbers are opt.data (loadHero() in ../herodata.ts, data/benchmarks/v2/hero_v2/hero_hover.csv): y = Elo at 50
-// labelled rows (random forest = 1,000, as on TabArena), x = H100-equivalent GPU-hours to train the model, as published or
-// estimated. As the team's spec asks (hero_v2/FRONTEND.source.md): in the chart only the points, the model names, the
-// frontier line and valli with dotted lines to the axes; below it what y and x mean; on hover the three short lines of
-// hero_hover.csv. The one more line below it is the fairness note the team's hero/SOURCES.source.md asks for.
-// The SVG is drawn in CSS pixels at the host's size, so text stays a readable size; it is redrawn (without the intro
-// animation) when the host is resized. Earlier versions, kept and not imported: bench-fig1.winrate.js (win rate),
-// bench-fig1.v1.js (valli 1.0's first benchmark) and bench-fig1.v0.js.
+// Fig. 01: quality (Elo) against the compute it took to build each model: the valli team's hero, redrawn from the
+// team's own plotting code (PriorFM hero/grid/make_hero_grid.py → valli benchmarks/raw/hero_v2/hero.png) in the site's
+// chart language. Taken from that code: the x range (150 to 1.5M GPU-hours, log), y padded by 12% of its span, grid
+// lines along y only, the released models' frontier as a step line over a filled region, valli's dotted lines down to
+// the x-axis and across to the right edge, its soft halo, its name to the left of it, and the label offsets (below
+// right; TabPFN-3 below left; TabICLv2 to the left). Changed for the site: the axis titles are just "QUALITY" and
+// "COMPUTE TO BUILD THE MODEL", nothing is written under the chart, and each label is two lines, the company in bold
+// over the model's name ("NVIDIA’s" / "Kumo-Tabular L"); labels move to a free side when the default one is taken.
+// On hover: the three short lines of hero_hover.csv. The numbers are opt.data (loadHero() in ../herodata.ts).
+// The SVG is drawn in CSS pixels at the host's size (Home.tsx keeps the host at a fixed aspect ratio), so text stays
+// a readable size; it is redrawn (without the intro animation) when the host is resized. Earlier versions, kept and
+// not imported: bench-fig1.winrate.js (win rate), bench-fig1.v1.js (valli 1.0's first benchmark) and bench-fig1.v0.js.
 export function drawFig1(host, opt = {}) {
 
 const NS='http://www.w3.org/2000/svg';
-const INK='#141414',VX='#2e5c36',MID='#6d6a64',TICK='#3e3c38',LAB='#3e3c38',RULE='#dedbd4',PANEL='#f8f7f4',STEP='#8f8b84';
+const INK='#141414',VX='#2e5c36',VX_SOFT='#cfdcd0',MID='#6d6a64',TICK='#3e3c38',LAB='#3e3c38',RULE='#e4e1d8',PANEL='#f8f7f4',STEP='#8f8b84';
 const MONO='"IBM Plex Mono", ui-monospace, Menlo, monospace',SANS='"Source Sans 3", Arial, sans-serif';
 function S(t,a={},p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
 function T(p,x,y,s,a={}){const e=S('text',Object.assign({x,y,'font-family':MONO,'font-size':12,fill:MID},a),p);e.textContent=s;return e;}
@@ -20,21 +22,18 @@ const back=t=>{t=Math.max(0,Math.min(1,t));const c=1.7;return 1+(c+1)*Math.pow(t
 const fmtN=v=>Math.round(v).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-/* data: {metric, m, yMeans, xMeans, yShort, xShort, setupRows,
-   models: [{n, company, ours, y, yLo, yHi (the measure and its 95% interval), x, xLo, xHi (H100-equivalent GPU-hours
-   to build), hover: [three lines]}]} */
+/* data: {metric, m, models: [{id, n, by (company line, e.g. "NVIDIA’s"), ours, y, yLo, yHi (the measure and its 95%
+   interval), x, xLo, xHi (H100-equivalent GPU-hours to build), hover: [three lines]}]} */
 const D=opt.data,DATA=D.models,YN=({elo:'Elo'})[D.metric]||D.metric;
+/** The team's label sides (make_hero_grid.py OFF): below right, except these. */
+const PREF={tabpfn_v3:'BL',tabicl_v2:'L'};
 
-const svg=S('svg',{role:'img','aria-label':`Scatter: ${YN} at ${D.m} labelled rows against the compute it took to build each model, for valli and ${DATA.length-1} released in-context tabular foundation models.`});
+const svg=S('svg',{role:'img','aria-label':`Scatter: quality (${YN} at ${D.m} labelled rows) against the compute it took to build each model, for valli and ${DATA.length-1} released in-context tabular foundation models.`});
 svg.style.cssText='position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible';host.appendChild(svg);
 const tip=document.createElement('div');tip.style.cssText='position:absolute;pointer-events:none;background:#141414;color:#f4f2ee;font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.55;padding:8px 11px;border-radius:2px;white-space:nowrap;opacity:0;transform:translate(-50%,-100%);margin-top:-14px;transition:opacity .12s;z-index:5';host.appendChild(tip);
 
 let M=[],order=[],fades=[],step=null,stepLen=0,raf=0,running=true,started=false,t0=null,animate=true,lastW=0,lastH=0,onScreen=true;
 
-/** Words of `s` in lines no wider than `maxW` (measured with the attributes the lines will have). */
-function wrap(s,maxW,a){const probe=T(svg,0,0,'',a),out=[];let cur='';
-  for(const w of s.split(' ')){const t=cur?cur+' '+w:w;probe.textContent=t;if(probe.getComputedTextLength()>maxW&&cur){out.push(cur);cur=w;}else cur=t;}
-  if(cur)out.push(cur);probe.remove();return out;}
 const bbox=(el,pad=3)=>{const b=el.getBBox();return {x:b.x-pad,y:b.y-pad,w:b.width+2*pad,h:b.height+2*pad};};
 const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 /** An element that fades in at `start` s of the intro (or is simply shown when there is no intro). */
@@ -44,53 +43,38 @@ const niceStep=(span,n)=>{const raw=span/n,p=Math.pow(10,Math.floor(Math.log10(r
 
 function build(){
   svg.innerHTML='';fades=[];
-  const W=Math.max(320,host.clientWidth),H=Math.max(200,host.clientHeight),narrow=W<760;
+  const W=Math.max(280,host.clientWidth),H=Math.max(200,host.clientHeight),narrow=W<760;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   const fs=narrow?10.5:13;                                   // tick and model-label size, px
   M=DATA.map(m=>({...m}));
   const V=M.find(m=>m.ours),rel=M.filter(m=>!m.ours);
 
-  // ---- below the chart, bottom-up: what y and x are, and what valli's set-up uses that the other models do not see ----
-  const X0=narrow?40:72,Y0=narrow?30:22,X1=W-(narrow?10:16);
-  const fa={'font-family':SANS,'font-size':narrow?10:11,fill:MID},flh=narrow?12.5:14;
-  const asym=narrow?`valli’s set-up also uses up to ${fmtN(D.setupRows)} labelled rows per table, which the other models do not see.`
-    :`valli’s set-up also uses up to ${fmtN(D.setupRows)} labelled rows of each table (set aside, never scored), which the other models do not see.`;
-  const paras=narrow||H<380?[D.yShort,D.xShort,asym]:[D.yMeans,D.xMeans,asym];
-  const lines=paras.flatMap(s=>wrap(s,(narrow?W-8:X1)-(narrow?8:X0),fa));
-  const footH=lines.length*flh+(narrow?6:10);
-  const Y1=H-footH-(narrow?34:46);
-  lines.forEach((s,k)=>T(svg,narrow?8:X0,H-footH+(narrow?4:8)+(k+1)*flh-3,s,fa));
+  // ---- plot box: room on the left for the y title and ticks, below for the x ticks and title ----
+  const X0=narrow?50:78,Y0=narrow?8:10,X1=W-(narrow?8:14),Y1=H-(narrow?40:52);
 
-  // ---- scales: x log GPU-hours, y the measure (room above the best for valli's name) ----
-  const hs=M.map(m=>Math.log10(m.x)),LH0=Math.min(...hs)-.32,LH1=Math.max(...hs)+.22;
-  const ys0=M.map(m=>m.y),lo=Math.min(...ys0),hi=Math.max(...ys0),span=hi-lo||1,dy=niceStep(span,Math.max(3,Math.min(8,Math.floor((Y1-Y0)/30))));
-  const P0=Math.floor((lo-.06*span)/dy)*dy,P1=hi+.12*span;
+  // ---- scales (make_hero_grid.py): x log 150 to 1.5M GPU-hours (widened if a model falls outside), y ± 12%; on
+  //      phones x fits the models, which spreads the crowded middle over more of the narrow width ----
+  const hs=M.map(m=>Math.log10(m.x)),fit0=Math.min(...hs)-.25,fit1=Math.max(...hs)+.2;
+  const LH0=narrow?fit0:Math.min(Math.log10(150),fit0),LH1=narrow?fit1:Math.max(Math.log10(1.5e6),fit1);
+  const yv=M.map(m=>m.y),lo=Math.min(...yv),hi=Math.max(...yv),span=hi-lo||1,P0=lo-.12*span,P1=hi+.12*span;
   const xs=h=>X0+(Math.log10(h)-LH0)/(LH1-LH0)*(X1-X0),ys=p=>Y1-(p-P0)/(P1-P0)*(Y1-Y0);
 
-  const defs=S('defs',{},svg);
-  const rg=S('radialGradient',{id:'vxbest',cx:X0,cy:Y0,r:Math.max(W,H)*.45,gradientUnits:'userSpaceOnUse'},defs);
-  S('stop',{offset:'0','stop-color':INK,'stop-opacity':.07},rg);S('stop',{offset:'1','stop-color':INK,'stop-opacity':0},rg);
-  S('rect',{x:X0,y:Y0,width:X1-X0,height:Y1-Y0,fill:'url(#vxbest)'},svg);
-
   const g=S('g',{},svg);
-  // x: GPU-hour ticks, a label dropped when it would touch the previous one
+  // y: grid lines at round steps, as many as the height allows
+  const dy=niceStep(span*1.24,Math.max(3,Math.min(8,Math.floor((Y1-Y0)/34))));
+  for(let k=Math.ceil(P0/dy-1e-9);k*dy<=P1+1e-9;k++){const p=k*dy,y=ys(p);S('line',{x1:X0,y1:y,x2:X1,y2:y,stroke:RULE,'stroke-width':1},g);
+    T(g,X0-(narrow?7:10),y+4,fmtN(p),{'text-anchor':'end','font-size':fs,'font-weight':600,fill:TICK});}
+  // x: GPU-hour ticks on the axis, a label dropped when it would touch the previous one
   const TT=[[100,'100'],[300,'300'],[1e3,narrow?'1k':'1,000'],[3e3,narrow?'3k':'3,000'],[1e4,narrow?'10k':'10,000'],[3e4,narrow?'30k':'30,000'],[1e5,'100k'],[3e5,'300k'],[1e6,'1M'],[3e6,'3M']]
     .filter(([h])=>Math.log10(h)>=LH0&&Math.log10(h)<=LH1);
   let lastR=-1e9;
-  TT.forEach(([h,l])=>{const x=xs(h);S('line',{x1:x,y1:Y0,x2:x,y2:Y1,stroke:RULE,'stroke-width':1},g);
+  TT.forEach(([h,l])=>{const x=xs(h);S('line',{x1:x,y1:Y1,x2:x,y2:Y1+4,stroke:MID,'stroke-width':1},g);
     const t=T(g,x,Y1+(narrow?15:20),l,{'text-anchor':'middle','font-size':fs,'font-weight':600,fill:TICK}),w=t.getComputedTextLength();
-    if(x-w/2<lastR+10||x+w/2>W-2)t.remove();else lastR=x+w/2;});
-  // y: every round step
-  for(let k=Math.ceil(P0/dy-1e-9);k*dy<=P1+1e-9;k++){const p=k*dy,y=ys(p);S('line',{x1:X0,y1:y,x2:X1,y2:y,stroke:RULE,'stroke-width':1},g);
-    T(g,X0-10,y+4.5,fmtN(p),{'text-anchor':'end','font-size':fs,'font-weight':600,fill:TICK});}
+    if(x-w/2<lastR+8||x+w/2>W-2)t.remove();else lastR=x+w/2;});
   S('path',{d:`M${X0} ${Y0} V${Y1} H${X1}`,stroke:MID,'stroke-width':1.2,fill:'none'},g);
-  const ttl={'font-family':SANS,'font-weight':700,'font-size':narrow?9.5:11.5,'letter-spacing':narrow?1:1.4,fill:INK};
-  T(g,(X0+X1)/2,Y1+(narrow?30:40),narrow?'COMPUTE TO BUILD · H100-hours, log · ← cheaper':'COMPUTE TO BUILD THE MODEL  ·  H100-equivalent GPU-hours, log scale  ·  ← cheaper',{...ttl,'text-anchor':'middle'});
-  // y title: rotated beside the axis if the plot is tall enough for it, else above the plot
-  const yT=narrow?null:[`QUALITY  ·  ${YN} at ${D.m} labelled rows  ·  ↑ better`,`QUALITY  ·  ${YN}  ·  ↑ better`]
-    .map(s=>T(g,0,0,s,{...ttl,'text-anchor':'middle',transform:`translate(16 ${(Y0+Y1)/2}) rotate(-90)`}))
-    .reduce((keep,t)=>{if(!keep&&t.getComputedTextLength()<=Y1-Y0)return t;t.remove();return keep;},null);
-  if(!yT)T(g,narrow?4:X0-40,Y0-(narrow?16:8),`QUALITY · ${YN} at ${D.m} rows · ↑ better`,{...ttl,'text-anchor':'start'});
+  const ttl={'font-family':SANS,'font-weight':700,'font-size':narrow?10:12,'letter-spacing':narrow?1.2:1.6,fill:INK};
+  T(g,(X0+X1)/2,Y1+(narrow?33:43),'COMPUTE TO BUILD THE MODEL',{...ttl,'text-anchor':'middle'});
+  T(g,0,0,'QUALITY',{...ttl,'text-anchor':'middle',transform:`translate(${narrow?11:18} ${(Y0+Y1)/2}) rotate(-90)`});
 
   // ---- the released models' frontier: the best measure reached for at most a given compute ----
   const fr=[];let top=-Infinity;rel.slice().sort((a,b)=>a.x-b.x).forEach(m=>{if(m.y>top){fr.push(m);top=m.y;}});
@@ -106,42 +90,76 @@ function build(){
   const layer=S('g',{},svg),labels=S('g',{},svg),notes=S('g',{},svg);
   order=[...M].sort((a,b)=>(a.ours?1:0)-(b.ours?1:0));
   order.forEach((m,i)=>{m.px=xs(m.x);m.py=ys(m.y);m.r=m.ours?RV:R;m.i=i;m.period=m.ours?1.4:2.6;
+    if(m.ours)fade(S('circle',{cx:m.px,cy:m.py,r:m.r*2.1,fill:VX_SOFT,'fill-opacity':.8},layer),1.9);   // the team's soft halo
     m.rings=[0,1].map(()=>S('circle',{cx:m.px,cy:m.py,r:m.r,fill:'none',stroke:m.ours?VX:INK,'stroke-width':m.ours?1.2:.8,opacity:0},layer));
     m.dot=S('circle',{cx:m.px,cy:m.py,r:animate?0:m.r,fill:m.ours?VX:PANEL,stroke:m.ours?VX:INK,'stroke-width':m.ours?0:1.4},layer);});
   const placed=[],dotBox=m=>({x:m.px-m.r-2,y:m.py-m.r-2,w:2*m.r+4,h:2*m.r+4});
   const over=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
-  const cost=(bb,self)=>placed.reduce((s,p)=>s+over(p,bb),0)+M.filter(o=>o!==self).reduce((s,o)=>s+4*over(dotBox(o),bb),0)
-    +(bb.x<X0+2||bb.x+bb.w>X1-2||bb.y<Y0-4||bb.y+bb.h>Y1-2?1e5:0);
-  const free=(bb,self)=>!placed.some(p=>hit(p,bb))&&!M.some(o=>o!==self&&hit(dotBox(o),bb))&&bb.x>X0+2&&bb.x+bb.w<X1-2&&bb.y>Y0-4&&bb.y+bb.h<Y1-2;
+  const out=bb=>bb.x<X0+2||bb.x+bb.w>X1-2||bb.y<Y0-2||bb.y+bb.h>Y1-2;
   const halo={stroke:PANEL,'stroke-width':5,'paint-order':'stroke'};
 
-  // ---- valli: dotted lines to both axes, its level carried to the right edge, its name ----
+  // ---- valli: dotted lines down to the x-axis and across to the right edge, its name to the left (at x / 1.4) ----
   const guides=fade(S('g',{},svg),2.1);
-  S('line',{x1:V.px,y1:V.py+V.r,x2:V.px,y2:Y1,stroke:VX,'stroke-width':1,'stroke-dasharray':'3 4'},guides);
-  S('line',{x1:V.px-V.r,y1:V.py,x2:X0,y2:V.py,stroke:VX,'stroke-width':1,'stroke-dasharray':'3 4'},guides);
-  S('line',{x1:V.px+V.r+2,y1:V.py,x2:X1,y2:V.py,stroke:VX,'stroke-width':1.2,'stroke-dasharray':'1.5 4','stroke-linecap':'round'},guides);
-  S('circle',{cx:V.px,cy:Y1,r:3,fill:VX},guides);S('circle',{cx:X0,cy:V.py,r:3,fill:VX},guides);
+  S('line',{x1:V.px,y1:V.py+V.r,x2:V.px,y2:Y1,stroke:VX,'stroke-width':1,'stroke-dasharray':'2 3'},guides);
+  S('line',{x1:V.px+V.r*2.1,y1:V.py,x2:X1,y2:V.py,stroke:VX,'stroke-width':1,'stroke-dasharray':'2 3'},guides);
   const vl=fade(S('g',{},notes),2.0),big={'font-family':SANS,'font-size':narrow?20:30,'font-weight':700,fill:VX,...halo,'stroke-width':7};
-  let name=T(vl,V.px-V.r-(narrow?8:14),V.py+(narrow?6:10),'valli',{...big,'text-anchor':'end'});
-  if(bbox(name).x<X0+4){name.remove();name=T(vl,V.px,V.py-V.r-(narrow?8:12),'valli',{...big,'text-anchor':'middle'});}
-  placed.push(bbox(name));
-  placed.push({x:V.px-2,y:V.py,w:4,h:Y1-V.py},{x:V.px,y:V.py-2,w:X1-V.px,h:4});   // no label over valli's guides
+  let name=T(vl,Math.min(xs(V.x/1.4),V.px-V.r*2.1-4),V.py+(narrow?7:10),'valli',{...big,'text-anchor':'end'});
+  if(bbox(name).x<X0+4){name.remove();name=T(vl,V.px,V.py-V.r*2.1-(narrow?4:6),'valli',{...big,'text-anchor':'middle'});}
+  placed.push(bbox(name),{x:V.px-V.r*2.1,y:V.py-V.r*2.1,w:V.r*4.2,h:V.r*4.2});
+  placed.push({x:V.px-2,y:V.py,w:4,h:Y1-V.py,line:1},{x:V.px,y:V.py-2,w:X1-V.px,h:4,line:1});   // no label over valli's lines
 
   // the frontier's segments count as taken, so no label is written over the step line
-  fr.forEach((m,k)=>{const x=xs(m.x),y=ys(m.y),xn=k+1<fr.length?xs(fr[k+1].x):X1;placed.push({x,y:y-3,w:xn-x,h:6});
-    if(k+1<fr.length){const y2=ys(fr[k+1].y);placed.push({x:xn-3,y:y2,w:6,h:y-y2});}});
+  fr.forEach((m,k)=>{const x=xs(m.x),y=ys(m.y),xn=k+1<fr.length?xs(fr[k+1].x):X1;placed.push({x,y:y-3,w:xn-x,h:6,line:1});
+    if(k+1<fr.length){const y2=ys(fr[k+1].y);placed.push({x:xn-3,y:y2,w:6,h:y-y2,line:1});}});
 
-  // ---- labels of the released models: right, left, above, below or diagonal, clear of dots, labels and lines ----
-  order.filter(m=>!m.ours).sort((a,b)=>b.y-a.y).forEach(m=>{
-    m.lab=T(labels,0,0,m.n,{'font-family':SANS,'font-size':fs+.5,'font-weight':600,fill:LAB,opacity:animate?0:1,...halo,'stroke-width':4});
-    const w=m.lab.getComputedTextLength()+4,h=fs+4,o=m.r+6,c=[[m.px+o,m.py+fs*.36,'start'],[m.px-o,m.py+fs*.36,'end'],[m.px,m.py-m.r-7,'middle'],[m.px,m.py+m.r+fs+3,'middle'],
-      [m.px+m.r+3,m.py-m.r-5,'start'],[m.px-m.r-3,m.py-m.r-5,'end'],[m.px+m.r+3,m.py+m.r+fs+1,'start'],[m.px-m.r-3,m.py+m.r+fs+1,'end']];
-    const boxOf=([x,y,a])=>({x:a==='start'?x:a==='end'?x-w:x-w/2,y:y-fs,w,h});
-    // the first free place; if none is, the one that covers the least of the dots, labels and lines around it
-    let pick=c.find(cand=>free(boxOf(cand),m));
-    if(!pick)pick=c.reduce((b,cand)=>cost(boxOf(cand),m)<cost(boxOf(b),m)?cand:b);
-    placed.push(boxOf(pick));
-    m.lab.setAttribute('x',pick[0]);m.lab.setAttribute('y',pick[1]);m.lab.setAttribute('text-anchor',pick[2]);});
+  // ---- labels of the released models: the company in bold over the name, same size; the team's side first, then
+  //      whichever side is clear of dots, labels and lines; where the dots crowd (phones), a label stands further off
+  //      with a thin leader line to its dot. Placed one after another; labels left without a clear place are moved to
+  //      the front and the whole set is placed again (a few times), keeping the layout with the fewest such labels. ----
+  const lf=narrow?10:13.5,lh=Math.round(lf*1.2),reach=Math.max(40,Math.min(W,H)*.14);
+  const items=order.filter(m=>!m.ours).sort((a,b)=>b.y-a.y).map(m=>{
+    const grp=S('g',{opacity:animate?0:1},labels);
+    const lab=S('text',{'font-family':SANS,'font-size':lf,fill:LAB,...halo,'stroke-width':4},grp);
+    const t1=S('tspan',{'font-weight':700,fill:INK},lab),t2=S('tspan',{'font-weight':500},lab);
+    t1.textContent=m.by;t2.textContent=m.n;m.lab=grp;
+    const w=Math.max(t1.getComputedTextLength(),t2.getComputedTextLength())+6,h=2*lh+5,r=m.r;   // 2-3 px of air around the lines
+    // each side as the label's box (left, top), the anchor of its lines, and how far off it stands (0 = beside the dot)
+    const at={BR:[m.px+r+3,m.py+4,'start'],R:[m.px+r+6,m.py-h/2,'start'],TR:[m.px+r+3,m.py-4-h,'start'],
+      BL:[m.px-r-3-w,m.py+4,'end'],L:[m.px-r-6-w,m.py-h/2,'end'],TL:[m.px-r-3-w,m.py-4-h,'end'],
+      B:[m.px-w/2,m.py+r+3,'middle'],A:[m.px-w/2,m.py-r-3-h,'middle']};
+    const near=[...new Set([PREF[m.id]||'BR','BR','R','TR','BL','L','TL','B','A'])].map(k=>[...at[k],0]);
+    // further off: boxes on a grid around the dot, nearest first (distance from the dot to the box)
+    const gapTo=([x,y])=>Math.hypot(Math.max(x-m.px,0,m.px-x-w),Math.max(y-m.py,0,m.py-y-h));
+    const far=[];for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++){const c=[m.px-w/2+i*w*.2,m.py-h/2+j*lh*.5,'middle',1],dist=gapTo(c);
+      if(dist>r+6&&dist<reach){c[2]=c[0]>m.px?'start':c[0]+w<m.px?'end':'middle';c[3]=dist;far.push(c);}}
+    far.sort((a,b)=>a[3]-b[3]);
+    return {m,lab,t1,t2,w,h,near,far};});
+  const boxOf=(it,[x,y])=>({x,y,w:it.w,h:it.h});
+  /** The leader of a label standing off: from the dot to the nearest point of its box. */
+  const ends=(it,c)=>{const bb=boxOf(it,c),m=it.m,qx=Math.max(bb.x,Math.min(m.px,bb.x+bb.w)),qy=Math.max(bb.y,Math.min(m.py,bb.y+bb.h));return [qx,qy,Math.hypot(qx-m.px,qy-m.py)||1];};
+  const along=(it,c,step,f)=>{const [qx,qy,dd]=ends(it,c),m=it.m;for(let s=m.r+3;s<dd-2;s+=step)if(f(m.px+(qx-m.px)/dd*s,m.py+(qy-m.py)/dd*s))return true;return false;};
+  function layout(seq){
+    const P=placed.slice(),res=new Map(),failed=[];
+    const freeIn=(bb,self)=>!P.some(p=>hit(p,bb))&&!M.some(o=>o!==self&&hit(dotBox(o),bb))&&!out(bb);
+    const costIn=(bb,self)=>P.reduce((s,p)=>s+over(p,bb),0)+M.filter(o=>o!==self).reduce((s,o)=>s+4*over(dotBox(o),bb),0)+(out(bb)?1e5:0);
+    for(const it of seq){const m=it.m;
+      // a leader may cross the frontier or valli's lines, but not a dot, a label or another leader
+      const clear=c=>!along(it,c,3,(x,y)=>{const p={x:x-1,y:y-1,w:2,h:2};return P.some(b=>!b.line&&hit(b,p))||M.some(o=>o!==m&&hit(dotBox(o),p));});
+      let pick=it.near.find(c=>freeIn(boxOf(it,c),m))||it.far.find(c=>freeIn(boxOf(it,c),m)&&clear(c));
+      if(!pick){failed.push(it);pick=it.near.reduce((b,c)=>costIn(boxOf(it,c),m)<costIn(boxOf(it,b),m)?c:b);}
+      P.push(boxOf(it,pick));
+      if(pick[3])along(it,pick,5,(x,y)=>{P.push({x:x-2,y:y-2,w:4,h:4});return false;});   // later labels keep off it
+      res.set(it,pick);}
+    return {res,failed};
+  }
+  let seq=items,best=layout(seq);
+  for(let t=0;t<8&&best.failed.length;t++){seq=[...best.failed,...seq.filter(it=>!best.failed.includes(it))];
+    const r=layout(seq);if(r.failed.length<best.failed.length)best=r;}
+  items.forEach(it=>{const pick=best.res.get(it),[bx,by,anchor,off]=pick,w=it.w,m=it.m,tx=anchor==='start'?bx+3:anchor==='end'?bx+w-3:bx+w/2;
+    it.lab.setAttribute('text-anchor',anchor);
+    [it.t1,it.t2].forEach((t,k)=>{t.setAttribute('x',tx);t.setAttribute('y',by+lf+1.5+k*lh);});
+    if(off){const [qx,qy,dd]=ends(it,pick);
+      m.lab.insertBefore(S('line',{x1:m.px+(qx-m.px)/dd*(m.r+2),y1:m.py+(qy-m.py)/dd*(m.r+2),x2:qx,y2:qy,stroke:MID,'stroke-width':.8}),it.lab);}});
 
   // ---- hover: the team's three short lines, nothing else ----
   order.forEach(m=>{const hz=S('circle',{cx:m.px,cy:m.py,r:Math.max(m.r,10)+4,fill:'transparent',style:'cursor:pointer'},svg);
