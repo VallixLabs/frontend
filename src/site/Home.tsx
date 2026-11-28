@@ -57,7 +57,7 @@ export default function Home() {
   const navLogoRef = useRef<HTMLAnchorElement>(null);
   const heroTextRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
-  const heroProbeRef = useRef<HTMLDivElement>(null);
+  const heroAreaRef = useRef<HTMLDivElement>(null);
   const treeRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -120,29 +120,26 @@ export default function Home() {
       { duration: 650, delay: k * 90, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both' }));
   }, [ind, exRefs]);
 
-  // ---- the hero chart's size: fixed proportions at every page size ----
-  // 2:1 on wide screens (the team's figure, make_hero_grid.py: 14 × 7 in), 3:2 on tablets, 7:10 on phones. As wide as
-  // the page allows, but no wider than fits under the hero text in one screen (100svh, measured by the probe); never
-  // narrower than a share of the page, so on a short window the hero grows and the chart runs below the fold instead of
-  // shrinking to a strip. The chart (fx/bench-fig1.js) redraws itself at the new size.
+  // ---- the hero chart's size: half the screen, fixed proportions ----
+  // Below the navbar the hero is split in two equal halves: the titles and button in the top one, the chart in the bottom
+  // one (if the text needs more than its half, on very short screens, it takes what it needs and the chart the rest,
+  // at least 180 px, 280 px on screens under 500 px tall such as phones held sideways, where the hero then scrolls). The chart keeps a fixed aspect ratio and is the largest that fits inside its half, so it is never
+  // cut: 2.4:1 on wide screens (the plot box of the team's figure, make_hero_grid.py: 0.9 × 14 in by 0.76 × 7 in),
+  // 1.6:1 on tablets, 1:1 on phones. The chart (fx/bench-fig1.js) redraws itself at the new size.
   useEffect(() => {
-    const host = heroRef.current, text = heroTextRef.current, probe = heroProbeRef.current, sec = host?.parentElement;
-    if (!host || !text || !probe || !sec) return;
+    const host = heroRef.current, area = heroAreaRef.current;
+    if (!host || !area) return;
     const fit = () => {
-      const cs = getComputedStyle(sec);
-      const availW = Math.min(1400, sec.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
-      const [ratio, floor] = availW >= 900 ? [2, 0.7] : availW >= 560 ? [1.5, 0.8] : [0.7, 1];
-      const availH = Math.max(560, probe.clientHeight) - host.offsetTop - parseFloat(cs.paddingBottom);
-      const w = Math.round(Math.min(availW, Math.max(availW * floor, availH * ratio)));
+      const availW = Math.min(1400, area.clientWidth), availH = area.clientHeight - 26;   // its padding: as the text half's, so the halves match
+      const ratio = availW >= 900 ? 2.4 : availW >= 560 ? 1.6 : 1;
+      const w = Math.max(200, Math.floor(Math.min(availW, availH * ratio)));
       host.style.width = w + 'px';
-      host.style.height = Math.round(w / ratio) + 'px';
+      host.style.height = Math.floor(w / ratio) + 'px';
     };
     fit();
     const ro = new ResizeObserver(fit);
-    ro.observe(text);
-    addEventListener('resize', fit);
-    document.fonts?.ready.then(fit);
-    return () => { ro.disconnect(); removeEventListener('resize', fit); };
+    ro.observe(area);
+    return () => ro.disconnect();
   }, []);
 
   // ---- loader, hero figure, tree, access grid, footer vines ----
@@ -298,8 +295,8 @@ export default function Home() {
 
       <SiteHeader page="home" logoRef={navLogoRef} />
 
-      <section id="top" style={{ position: 'relative', minHeight: 'max(100svh, 560px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: `84px ${pad} 20px`, background: 'radial-gradient(130% 62% at 50% 0%, #d9d8d3 0%, #e8e7e2 40%, #f6f5f2 78%)', textAlign: 'center' }}>
-        <div ref={heroTextRef} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <section id="top" style={{ position: 'relative', minHeight: '100svh', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: `64px ${pad} 0`, background: 'radial-gradient(130% 62% at 50% 0%, #d9d8d3 0%, #e8e7e2 40%, #f6f5f2 78%)', textAlign: 'center' }}>
+        <div ref={heroTextRef} style={{ flex: '1 1 0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '16px 0 10px' }}>
           <h1 style={{ margin: 0, fontSize: 'clamp(28px, min(4.4vw, 6.2vh), 60px)', lineHeight: 1.08, fontWeight: 500, letterSpacing: '-0.035em' }}><span style={{ color: green }}>Tabular Models.</span> For your problem.<br className="vx-br" /> From your data. At <span style={{ color: green }}>our speed.</span></h1>
           <p style={{ margin: '14px 0 0', maxWidth: '34em', fontSize: 'clamp(16px, 4.2vw, 18px)', lineHeight: 1.5, color: '#3e3c38', textWrap: 'balance' }}>A lab for task-specific, scale-adaptive, fast-inference<br className="vx-br" /> Tabular foundation models that build themselves.</p>
           <p style={{ margin: '8px 0 0', maxWidth: '34em', fontSize: 'clamp(14.5px, 3.8vw, 16px)', lineHeight: 1.55, color: '#6c6963', textWrap: 'balance' }}>Get your own tabular foundation model in a click, and<br className="vx-br" /> predict without limits.</p>
@@ -310,8 +307,9 @@ export default function Home() {
             </Link>
           </div>
         </div>
-        <div ref={heroProbeRef} aria-hidden="true" style={{ position: 'absolute', top: 0, left: 0, width: 0, height: '100svh', visibility: 'hidden', pointerEvents: 'none' }} />
-        <div ref={heroRef} style={{ position: 'relative', flex: 'none', width: '100%', maxWidth: 1400, aspectRatio: '2 / 1', margin: '14px auto 0' }} />
+        <div ref={heroAreaRef} className="vx-hero-chart" style={{ flex: '1 1 0', position: 'relative', padding: '10px 0 16px' }}>
+          <div ref={heroRef} style={{ position: 'absolute', left: '50%', top: 10, transform: 'translateX(-50%)', width: '100%', maxWidth: 1400, height: 'calc(100% - 26px)' }} />
+        </div>
       </section>
 
       <section id="ecosystem" ref={treeRef} style={{ position: 'relative', height: '640vh', background: '#f6f5f2', marginTop: 120 }}>

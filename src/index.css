@@ -35,6 +35,9 @@ input::placeholder { color: #8f8b84; }
 
 /* Line breaks the wide layout wants but phones should reflow. */
 @media (max-width: 640px) { .vx-br { display: none; } }
+/* the landing chart's half of the hero (Home.tsx): its least height when the text needs more than its half */
+.vx-hero-chart { min-height: 180px; }
+@media (max-height: 500px) { .vx-hero-chart { min-height: 280px; } }
 
 /* "Who we are": person cards, their link chips, timeline labels and the link preview card. */
 .vx-card { transition: transform .5s cubic-bezier(.2,.7,.2,1), box-shadow .5s; }

@@ -1,11 +1,12 @@
 // Fig. 01: quality (Elo) against the compute it took to build each model: the valli team's hero, redrawn from the
 // team's own plotting code (PriorFM hero/grid/make_hero_grid.py → valli benchmarks/raw/hero_v2/hero.png) in the site's
 // chart language. Taken from that code: the x range (150 to 1.5M GPU-hours, log), y padded by 12% of its span, grid
-// lines along y only, the released models' frontier as a step line over a filled region, valli's dotted lines down to
-// the x-axis and across to the right edge, its soft halo, its name to the left of it, and the label offsets (below
-// right; TabPFN-3 below left; TabICLv2 to the left). Changed for the site: the axis titles are just "QUALITY" and
-// "COMPUTE TO BUILD THE MODEL", nothing is written under the chart, and each label is two lines, the company in bold
-// over the model's name ("NVIDIA’s" / "Kumo-Tabular L"); labels move to a free side when the default one is taken.
+// lines along y only, the released models' frontier as a step line over a filled region, valli's dotted line down to
+// the x-axis, its soft halo, and the label offsets (below right; TabPFN-3 below left; TabICLv2 to the left). Changed
+// for the site: valli's level line runs left to the y-axis (the team's runs right) with its name to the right; the
+// axis titles are just "QUALITY" and "COMPUTE TO BUILD THE MODEL"; nothing is written under the chart; NVIDIA's,
+// Prior Labs' and Google's models carry the company in bold over the name ("NVIDIA’s" / "Kumo-Tabular L"), the others
+// their name alone; labels move to a free side when the default one is taken.
 // On hover: the three short lines of hero_hover.csv. The numbers are opt.data (loadHero() in ../herodata.ts).
 // The SVG is drawn in CSS pixels at the host's size (Home.tsx keeps the host at a fixed aspect ratio), so text stays
 // a readable size; it is redrawn (without the intro animation) when the host is resized. Earlier versions, kept and
@@ -45,12 +46,12 @@ function build(){
   svg.innerHTML='';fades=[];
   const W=Math.max(280,host.clientWidth),H=Math.max(200,host.clientHeight),narrow=W<760;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  const fs=narrow?10.5:13;                                   // tick and model-label size, px
+  const fs=W<560?10.5:W<900?12:13;                           // tick size, px, by the chart's width
   M=DATA.map(m=>({...m}));
   const V=M.find(m=>m.ours),rel=M.filter(m=>!m.ours);
 
   // ---- plot box: room on the left for the y title and ticks, below for the x ticks and title ----
-  const X0=narrow?50:78,Y0=narrow?8:10,X1=W-(narrow?8:14),Y1=H-(narrow?40:52);
+  const X0=narrow?(fs>11?66:57):78,Y0=narrow?8:10,X1=W-(narrow?8:14),Y1=H-(narrow?40:52);
 
   // ---- scales (make_hero_grid.py): x log 150 to 1.5M GPU-hours (widened if a model falls outside), y ± 12%; on
   //      phones x fits the models, which spreads the crowded middle over more of the narrow width ----
@@ -98,15 +99,15 @@ function build(){
   const out=bb=>bb.x<X0+2||bb.x+bb.w>X1-2||bb.y<Y0-2||bb.y+bb.h>Y1-2;
   const halo={stroke:PANEL,'stroke-width':5,'paint-order':'stroke'};
 
-  // ---- valli: dotted lines down to the x-axis and across to the right edge, its name to the left (at x / 1.4) ----
-  const guides=fade(S('g',{},svg),2.1);
+  // ---- valli: dotted lines down to the x-axis and across to the y-axis, its name to the right ----
+  const guides=fade(S('g',{},svg),2.1),HR=V.r*2.1;
   S('line',{x1:V.px,y1:V.py+V.r,x2:V.px,y2:Y1,stroke:VX,'stroke-width':1,'stroke-dasharray':'2 3'},guides);
-  S('line',{x1:V.px+V.r*2.1,y1:V.py,x2:X1,y2:V.py,stroke:VX,'stroke-width':1,'stroke-dasharray':'2 3'},guides);
+  S('line',{x1:V.px-HR,y1:V.py,x2:X0,y2:V.py,stroke:VX,'stroke-width':1,'stroke-dasharray':'2 3'},guides);
   const vl=fade(S('g',{},notes),2.0),big={'font-family':SANS,'font-size':narrow?20:30,'font-weight':700,fill:VX,...halo,'stroke-width':7};
-  let name=T(vl,Math.min(xs(V.x/1.4),V.px-V.r*2.1-4),V.py+(narrow?7:10),'valli',{...big,'text-anchor':'end'});
-  if(bbox(name).x<X0+4){name.remove();name=T(vl,V.px,V.py-V.r*2.1-(narrow?4:6),'valli',{...big,'text-anchor':'middle'});}
-  placed.push(bbox(name),{x:V.px-V.r*2.1,y:V.py-V.r*2.1,w:V.r*4.2,h:V.r*4.2});
-  placed.push({x:V.px-2,y:V.py,w:4,h:Y1-V.py,line:1},{x:V.px,y:V.py-2,w:X1-V.px,h:4,line:1});   // no label over valli's lines
+  let name=T(vl,V.px+HR+(narrow?4:6),V.py+(narrow?7:10),'valli',{...big,'text-anchor':'start'});
+  if(bbox(name).x+bbox(name).w>X1-4){name.remove();name=T(vl,V.px,V.py-HR-(narrow?4:6),'valli',{...big,'text-anchor':'middle'});}
+  placed.push(bbox(name),{x:V.px-HR,y:V.py-HR,w:2*HR,h:2*HR});
+  placed.push({x:V.px-2,y:V.py,w:4,h:Y1-V.py,line:1},{x:X0,y:V.py-2,w:V.px-X0,h:4,line:1});   // no label over valli's lines
 
   // the frontier's segments count as taken, so no label is written over the step line
   fr.forEach((m,k)=>{const x=xs(m.x),y=ys(m.y),xn=k+1<fr.length?xs(fr[k+1].x):X1;placed.push({x,y:y-3,w:xn-x,h:6,line:1});
@@ -116,13 +117,14 @@ function build(){
   //      whichever side is clear of dots, labels and lines; where the dots crowd (phones), a label stands further off
   //      with a thin leader line to its dot. Placed one after another; labels left without a clear place are moved to
   //      the front and the whole set is placed again (a few times), keeping the layout with the fewest such labels. ----
-  const lf=narrow?10:13.5,lh=Math.round(lf*1.2),reach=Math.max(40,Math.min(W,H)*.14);
+  const lf=W<560?10:W<900?12:13.5,lh=Math.round(lf*1.2),reach=Math.max(60,Math.min(W,H)*.14);
   const items=order.filter(m=>!m.ours).sort((a,b)=>b.y-a.y).map(m=>{
     const grp=S('g',{opacity:animate?0:1},labels);
     const lab=S('text',{'font-family':SANS,'font-size':lf,fill:LAB,...halo,'stroke-width':4},grp);
-    const t1=S('tspan',{'font-weight':700,fill:INK},lab),t2=S('tspan',{'font-weight':500},lab);
-    t1.textContent=m.by;t2.textContent=m.n;m.lab=grp;
-    const w=Math.max(t1.getComputedTextLength(),t2.getComputedTextLength())+6,h=2*lh+5,r=m.r;   // 2-3 px of air around the lines
+    // NVIDIA's, Prior Labs' and Google's models: the company in bold over the name; the others: the name alone
+    const tl=(m.by?[[m.by,700,INK]]:[]).concat([[m.n,m.by?500:600,LAB]]).map(([s,fw,c])=>{const t=S('tspan',{'font-weight':fw,fill:c},lab);t.textContent=s;return t;});
+    m.lab=grp;
+    const w=Math.max(...tl.map(t=>t.getComputedTextLength()))+6,h=tl.length*lh+5,r=m.r;   // 2-3 px of air around the lines
     // each side as the label's box (left, top), the anchor of its lines, and how far off it stands (0 = beside the dot)
     const at={BR:[m.px+r+3,m.py+4,'start'],R:[m.px+r+6,m.py-h/2,'start'],TR:[m.px+r+3,m.py-4-h,'start'],
       BL:[m.px-r-3-w,m.py+4,'end'],L:[m.px-r-6-w,m.py-h/2,'end'],TL:[m.px-r-3-w,m.py-4-h,'end'],
@@ -133,7 +135,7 @@ function build(){
     const far=[];for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++){const c=[m.px-w/2+i*w*.2,m.py-h/2+j*lh*.5,'middle',1],dist=gapTo(c);
       if(dist>r+6&&dist<reach){c[2]=c[0]>m.px?'start':c[0]+w<m.px?'end':'middle';c[3]=dist;far.push(c);}}
     far.sort((a,b)=>a[3]-b[3]);
-    return {m,lab,t1,t2,w,h,near,far};});
+    return {m,lab,tl,w,h,near,far};});
   const boxOf=(it,[x,y])=>({x,y,w:it.w,h:it.h});
   /** The leader of a label standing off: from the dot to the nearest point of its box. */
   const ends=(it,c)=>{const bb=boxOf(it,c),m=it.m,qx=Math.max(bb.x,Math.min(m.px,bb.x+bb.w)),qy=Math.max(bb.y,Math.min(m.py,bb.y+bb.h));return [qx,qy,Math.hypot(qx-m.px,qy-m.py)||1];};
@@ -157,7 +159,7 @@ function build(){
     const r=layout(seq);if(r.failed.length<best.failed.length)best=r;}
   items.forEach(it=>{const pick=best.res.get(it),[bx,by,anchor,off]=pick,w=it.w,m=it.m,tx=anchor==='start'?bx+3:anchor==='end'?bx+w-3:bx+w/2;
     it.lab.setAttribute('text-anchor',anchor);
-    [it.t1,it.t2].forEach((t,k)=>{t.setAttribute('x',tx);t.setAttribute('y',by+lf+1.5+k*lh);});
+    it.tl.forEach((t,k)=>{t.setAttribute('x',tx);t.setAttribute('y',by+lf+1.5+k*lh);});
     if(off){const [qx,qy,dd]=ends(it,pick);
       m.lab.insertBefore(S('line',{x1:m.px+(qx-m.px)/dd*(m.r+2),y1:m.py+(qy-m.py)/dd*(m.r+2),x2:qx,y2:qy,stroke:MID,'stroke-width':.8}),it.lab);}});
 

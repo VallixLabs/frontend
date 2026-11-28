@@ -7,7 +7,8 @@
  *                    estimated, with a range), and the three short hover lines (`hover_1..3`)
  * How the team draws it: hero/grid/make_hero_grid.py (PriorFM repo); their spec: hero_v2/FRONTEND.source.md ("Hero");
  * what the numbers mean: hero_v2/README.source.md. Nothing here invents a number: rows are parsed and passed on as they
- * are; the only thing added is the company line over each name (`by`, from the file's `company` column).
+ * are; the only thing added is the company line over the names of NVIDIA's, Prior Labs' and Google's models (`by`, from
+ * the file's `company` column).
  *
  * The previous chart (win rate, data/benchmarks/v2/hero/) is kept, not imported, in herodata.winrate.ts.
  */
@@ -17,14 +18,15 @@ export const OURS = 'kumo_small_pst1';   // valli's id in the hero files (name: 
 /** The quality measure on y. README.source.md: "That is why the hero uses Elo." */
 export const HERO_METRIC = 'elo';
 
-/** The company as the chart names it, where it is shorter than the file's `company` (the hover keeps the full one). */
-const BRAND: Record<string, string> = { 'Google Research': 'Google', 'Stable AI & Tsinghua University': 'Stable AI & Tsinghua' };
+/** The companies the chart names over their models' names (the file's `company` -> the name shown); the other models
+ *  are labelled by name only. The hover keeps every company's full name. */
+const BRAND: Record<string, string> = { NVIDIA: 'NVIDIA', 'Prior Labs': 'Prior Labs', 'Google Research': 'Google' };
 /** "NVIDIA’s", "Prior Labs’", "Google’s": the line written in bold over each model's name. */
 const possessive = (s: string) => (s.endsWith('s') ? s + '’' : s + '’s');
 
 export type HeroModel = {
   id: string; n: string; company: string; ours: boolean;
-  /** the company line over the name on the chart, e.g. "NVIDIA’s" */
+  /** the company line over the name on the chart, e.g. "NVIDIA’s" ("" for the models labelled by name only) */
   by: string;
   /** the quality measure at `m` labelled rows, with its 95% interval */
   y: number; yLo: number; yHi: number;
@@ -72,7 +74,7 @@ export function buildHero(hoverCsv: string, metric = HERO_METRIC): HeroData {
   if (new Set(rows.map((r) => r.model)).size !== rows.length) throw new Error(`hero_hover.csv: a model twice for ${metric}`);
   if (!rows.some((r) => r.model === OURS)) throw new Error('hero_hover.csv: no row for valli');
   const models = rows.map((r) => ({
-    id: r.model, n: r.name, company: r.company, ours: r.model === OURS, by: possessive(BRAND[r.company] ?? r.company),
+    id: r.model, n: r.name, company: r.company, ours: r.model === OURS, by: BRAND[r.company] ? possessive(BRAND[r.company]) : '',
     y: num(r.y), yLo: num(r.y_lo), yHi: num(r.y_hi), x: num(r.x), xLo: num(r.x_lo), xHi: num(r.x_hi),
     hover: [r.hover_1, r.hover_2, r.hover_3] as [string, string, string],
   }));
