@@ -1,62 +1,48 @@
 /**
- * The landing chart's numbers: the valli team's hero figure data (github VallixLabs/valli @ deddeca,
- * benchmarks/raw/hero/), copied verbatim into data/benchmarks/v2/hero/ and read here as CSV at run time (lazy `?raw`
- * imports, so they load with the landing page only):
- *   winrate_by_context_icl.csv  y: head-to-head win rate at each context size against the in-context foundation
- *                               models, with its 95% interval and the paired difference to valli
- *   cost.csv                    x: compute to build each model, H100-equivalent GPU-hours (published, or estimated
- *                               from parameters × training tables, with a range)
- * Definitions and every source: hero/SOURCES.source.md (its "Current hero" section). Nothing here invents a number:
- * rows are parsed, and the only values computed are differences and ratios of these rows.
+ * The landing chart's numbers: the valli team's hero (github VallixLabs/valli @ 79b7127, benchmarks/raw/hero_v2/),
+ * copied verbatim into data/benchmarks/v2/hero_v2/ and read here as CSV at run time (a lazy `?raw` import, so it loads
+ * with the landing page only):
+ *   hero_hover.csv   one row per model × quality measure (`metric`: elo, avg_rank, accuracy, auc) at 50 labelled rows:
+ *                    y with its 95% interval, x = compute to build the model (H100-equivalent GPU-hours, published or
+ *                    estimated, with a range), and the three short hover lines (`hover_1..3`)
+ * How to show it: hero_v2/FRONTEND.source.md ("Hero"); what the numbers mean: hero_v2/README.source.md. Nothing here
+ * invents a number: rows are parsed and passed on as they are.
  *
- * The previous chart's data (valli 1.0's first benchmark) is kept, not imported, in benchdata.v1.ts.
+ * The previous chart (win rate, data/benchmarks/v2/hero/) is kept, not imported, in herodata.winrate.ts.
  */
 
-export const OURS = 'kumo_small_pst1';   // valli's id in the hero files (cost.csv label: "valli")
+export const OURS = 'kumo_small_pst1';   // valli's id in the hero files (name: "valli")
 
-/** The hero's models (SOURCES.source.md, "Current hero"): the best-known in-context tabular foundation models of
- *  November 2026 that the benchmark covers (TOP10.source.md: LimiX-2, Kumo-Tabular L, TabPFN-3.5, TabFM, Causilo,
- *  EXAONE Tabular, TabICLv2, TabPFN-3), plus the whole Kumo-Tabular family, plus valli. Fine-tuning models and
- *  classical baselines are not competitors and are not drawn. */
-export const HERO_MODELS = [
-  OURS, 'kumo_tabular_small', 'kumo_tabular_medium', 'kumo_tabular', 'tabpfn_v3_5', 'tabpfn_v3', 'tabfm_v1_1',
-  'causilo', 'exaone_tabular', 'tabicl_v2', 'limix_2',
-] as const;
+/** The quality measure on y. README.source.md: "That is why the hero uses Elo." */
+export const HERO_METRIC = 'elo';
 
-/** The context size of the hero (SOURCES.source.md, "Why 50 rows"). */
-export const HERO_M = 50;
+/** What y and x mean, one line each, as under the team's hero_v2/hero.png (FRONTEND.source.md: "Below the chart:
+ *  only what x and y mean"). The short forms are for phones. */
+export const Y_MEANS = 'y — Elo: from all head-to-head comparisons among the in-context models on the same held-out rows (lower log loss or CRPS wins), as on TabArena; the field’s average is 1,000. 50 labelled rows per table; held-out rows of real-world tables (TabArena, real scientific, real business).';
+export const X_MEANS = 'x — GPU-hours to train the model, in H100 equivalents: as published, otherwise estimated from parameters × training tables.';
+export const Y_SHORT = 'y — Elo from head-to-head comparisons on held-out rows of real-world tables, 50 labelled rows per table; field average 1,000.';
+export const X_SHORT = 'x — GPU-hours to train, in H100 equivalents: published, or estimated.';
 
-/** The tables behind y (SOURCES.source.md, "Current hero" y: "on 50 real-world tables (TabArena 39, real
- *  scientific 5, real business 6; the synthetic control `mackey_glass` is excluded)"). */
-export const HERO_TABLES = { total: 50, tabarena: 39, scientific: 5, business: 6 };
-
-/** valli's one-time set-up per company, GPU-minutes (SOURCES.source.md, "Current hero" x: "plus a one-time set-up of
- *  28 GPU-minutes per company"; README.source.md: "a one-time set-up of about 28 GPU-minutes"). */
-export const VALLI_SETUP_GPU_MIN = 28;
-
-/** Labelled rows of each table valli's set-up may use, which the other models do not see (SOURCES.source.md, "Known
- *  asymmetry": "valli sets aside up to 1,000 labelled rows of each table"). */
+/** Labelled rows of each table valli's set-up may use, which the other models do not see (hero/SOURCES.source.md,
+ *  "Known asymmetry": "valli sets aside up to 1,000 labelled rows of each table … This is stated on the figure."). */
 export const VALLI_SETUP_ROWS = 1000;
 
-/** Not yet on the benchmark (TOP10.source.md: Seldon and Inpriora not run; TabPFN-4 "waitlist only"). */
-export const NOT_YET = ['Seldon (Neuralk-AI)', 'Inpriora (Ant Group)', 'TabPFN-4 (waitlist)'];
-
 export type HeroModel = {
-  id: string; n: string; ours: boolean;
-  /** win rate at HERO_M rows, 0 to 1, with its 95% interval */
-  wr: number; wrLo: number; wrHi: number;
-  /** valli's lead over this model, 95% interval of the paired difference (0 to 1; 0 for valli) */
-  dLo: number; dHi: number;
-  /** compute to build, H100-equivalent GPU-hours: mid, range, and how it was obtained (cost.csv train_how) */
-  h: number; hLo: number; hHi: number; how: string; estimated: boolean;
+  id: string; n: string; company: string; ours: boolean;
+  /** the quality measure at `m` labelled rows, with its 95% interval */
+  y: number; yLo: number; yHi: number;
+  /** compute to build, H100-equivalent GPU-hours, with its range */
+  x: number; xLo: number; xHi: number;
+  /** the three hover lines: name · company, H100-hours to train, the measure */
+  hover: [string, string, string];
 };
 export type HeroData = {
-  m: number; field: number; tables: typeof HERO_TABLES; models: HeroModel[];
-  setupMin: number; setupRows: number; notYet: string[];
+  metric: string; m: number; models: HeroModel[];
+  yMeans: string; xMeans: string; yShort: string; xShort: string; setupRows: number;
 };
 
-/** RFC 4180 CSV (quoted fields allowed) -> rows of named text fields. */
-function parseCsv(text: string): Record<string, string>[] {
+/** RFC 4180 CSV (quoted fields allowed) -> rows of named text fields. Refuses a file without the expected columns. */
+function parseCsv(text: string, need: string[]): Record<string, string>[] {
   const rows: string[][] = [];
   let row: string[] = [], f = '', q = false;
   for (let i = 0; i < text.length; i++) {
@@ -74,35 +60,32 @@ function parseCsv(text: string): Record<string, string>[] {
   }
   if (f !== '' || row.length) { row.push(f); rows.push(row); }
   const [head, ...body] = rows;
+  const missing = need.filter((k) => !head.includes(k));
+  if (missing.length) throw new Error(`hero_hover.csv without the columns ${missing.join(', ')}`);
   return body.map((r) => Object.fromEntries(head.map((h, j) => [h, r[j] ?? ''])));
 }
 
 const num = (s: string) => { const v = Number(s); if (s === '' || Number.isNaN(v)) throw new Error(`not a number: "${s}"`); return v; };
 
-export function buildHero(winCsv: string, costCsv: string): HeroData {
-  const win = parseCsv(winCsv).filter((r) => num(r.m) === HERO_M);
-  const cost = parseCsv(costCsv);
-  const fields = [...new Set(win.map((r) => num(r.field)))];
-  if (fields.length !== 1) throw new Error(`winrate_by_context_icl.csv: more than one field at m=${HERO_M}`);
-  const models = HERO_MODELS.map((id) => {
-    const w = win.find((r) => r.model === id), c = cost.find((r) => r.model === id);
-    if (!w) throw new Error(`winrate_by_context_icl.csv: no row for ${id} at m=${HERO_M}`);
-    if (!c) throw new Error(`cost.csv: no row for ${id}`);
-    return {
-      id, n: c.label, ours: id === OURS,
-      wr: num(w.win_rate), wrLo: num(w.lo), wrHi: num(w.hi), dLo: num(w.d_vs_valli_lo), dHi: num(w.d_vs_valli_hi),
-      h: num(c.train_mid), hLo: num(c.train_lo), hHi: num(c.train_hi), how: c.train_how, estimated: c.train_how.startsWith('estimated'),
-    };
-  });
-  return { m: HERO_M, field: fields[0], tables: HERO_TABLES, models, setupMin: VALLI_SETUP_GPU_MIN, setupRows: VALLI_SETUP_ROWS, notYet: NOT_YET };
+export function buildHero(hoverCsv: string, metric = HERO_METRIC): HeroData {
+  const rows = parseCsv(hoverCsv, ['model', 'name', 'company', 'metric', 'm', 'y', 'y_lo', 'y_hi', 'x', 'x_lo', 'x_hi', 'hover_1', 'hover_2', 'hover_3'])
+    .filter((r) => r.metric === metric);
+  if (!rows.length) throw new Error(`hero_hover.csv: no rows for ${metric}`);
+  const ms = [...new Set(rows.map((r) => num(r.m)))];
+  if (ms.length !== 1) throw new Error(`hero_hover.csv: ${metric} at more than one context size`);
+  if (new Set(rows.map((r) => r.model)).size !== rows.length) throw new Error(`hero_hover.csv: a model twice for ${metric}`);
+  if (!rows.some((r) => r.model === OURS)) throw new Error('hero_hover.csv: no row for valli');
+  const models = rows.map((r) => ({
+    id: r.model, n: r.name, company: r.company, ours: r.model === OURS,
+    y: num(r.y), yLo: num(r.y_lo), yHi: num(r.y_hi), x: num(r.x), xLo: num(r.x_lo), xHi: num(r.x_hi),
+    hover: [r.hover_1, r.hover_2, r.hover_3] as [string, string, string],
+  }));
+  return { metric, m: ms[0], models, yMeans: Y_MEANS, xMeans: X_MEANS, yShort: Y_SHORT, xShort: X_SHORT, setupRows: VALLI_SETUP_ROWS };
 }
 
 let loaded: Promise<HeroData> | undefined;
 /** The hero's data, loaded once per page view. */
 export function loadHero(): Promise<HeroData> {
-  loaded ??= Promise.all([
-    import('./data/benchmarks/v2/hero/winrate_by_context_icl.csv?raw'),
-    import('./data/benchmarks/v2/hero/cost.csv?raw'),
-  ]).then(([w, c]) => buildHero(w.default, c.default));
+  loaded ??= import('./data/benchmarks/v2/hero_v2/hero_hover.csv?raw').then((h) => buildHero(h.default));
   return loaded;
 }

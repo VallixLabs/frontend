@@ -18,9 +18,8 @@ Our model is called **valli** (model id `valli`). Do not describe how valli work
 - **The synthetic control `mackey_glass` (a chaotic time series inside the scientific suite) is excluded** from
   every leaderboard, overall table, interval and figure, because these pages describe real-world data. Its
   per-dataset rows stay in `data/per_dataset.csv` with `synthetic_control = True`; do not show them.
-- **Two new in-context models, Inpriora and LimiX-2-1016, are not in these files yet.** Their runs were still in
-  progress when the files were built (28 Nov). The files will be regenerated with them once the runs finish, so
-  places and win rates may shift.
+- **Inpriora (Ant Group) is included** (all part-B cells scored, 28 Nov). **LimiX-2-1016 is not in these files yet**: its
+  runs were still in progress; the files will be regenerated once they finish, so places and win rates may shift.
 
 ## What we want shown
 

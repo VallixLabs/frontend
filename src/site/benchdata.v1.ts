@@ -1,6 +1,6 @@
 // BACKUP, not imported: the loader of valli 1.0's first published benchmark (data/benchmarks/v1/, valli @ 300e323)
 // and the landing chart's data built from it. The live loaders are benchdata.ts (Benchmarks page) and herodata.ts
-// (landing chart), reading data/benchmarks/v2/ (valli @ deddeca, benchmarks/raw/).
+// (landing chart), reading data/benchmarks/v2/ (valli @ 79b7127, benchmarks/raw/).
 /**
  * The numbers behind the Research page's benchmark section and the landing-page chart: valli 1.0's published
  * results (github VallixLabs/valli @ 300e323, benchmarks/), copied verbatim into data/benchmarks/v1/ and read here

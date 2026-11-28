@@ -5,7 +5,7 @@
 - **Models:** the best-known in-context tabular foundation models of November 2026 that we have benchmarked
   (`TOP10.md`), plus the whole Kumo-Tabular family. Competitors predict in context (no training on the user's
   table); fine-tuning models (Mitra, iLTM, TabSTAR) and classical baselines are not competitors.
-- **y:** head-to-head win rate at 50 labelled rows against the 20 in-context foundation models, on 50 real-world
+- **y:** head-to-head win rate at 50 labelled rows against the 21 in-context foundation models (Inpriora added 28 Nov), on 50 real-world
   tables (TabArena 39, real scientific 5, real business 6; the synthetic control `mackey_glass` is excluded); each
   benchmark counts one third, each dataset equally within it. `winrate_by_context_icl.csv` (`winrate_by_context.py
   --icl`), with 95% intervals (`lo`, `hi`) and paired differences to valli.
@@ -13,8 +13,8 @@
   k × parameters × training tables (`cost_model.py` → `cost.csv`, columns `train_mid`, `train_lo`, `train_hi`;
   inputs and sources in `cost_inputs.csv`). valli = Kumo-Tabular S's training + PriorFM (1,585), plus a one-time
   set-up of 28 GPU-minutes per company (one valli per company).
-- **Headline:** valli 75.7% [72.0, 79.2]; Kumo-Tabular L 65.2% (+10.5 [+6.1, +15.3]) built with 15× valli's
-  compute; Kumo-Tabular S 58.1% (+17.6). valli is first at every context size from 8 to 100 rows and third at 200.
+- **Headline:** valli 75.8% [72.1, 79.3]; Kumo-Tabular L 65.3% (+10.5 [+6.1, +15.2]) built with 15× valli's
+  compute; Kumo-Tabular S 58.2% (+17.6); Inpriora 50.0%. valli is first at every context size from 8 to 100 rows and third at 200.
 
 The sections below record earlier versions of the figure and the research behind every number.
 

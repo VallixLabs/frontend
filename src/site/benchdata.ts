@@ -1,6 +1,6 @@
 /**
  * The numbers behind the Benchmarks page: the valli team's benchmark files for the frontend (github VallixLabs/valli
- * @ deddeca, benchmarks/raw/data/), copied verbatim into data/benchmarks/v2/ and read here as CSV at run time (lazy
+ * @ 79b7127, benchmarks/raw/data/), copied verbatim into data/benchmarks/v2/ and read here as CSV at run time (lazy
  * `?raw` imports, so they load with the page). Definitions: data/benchmarks/v2/README.source.md.
  *   leaderboard.csv           one row per benchmark × task × labelled rows (m) × field × model
  *   overall.csv               the three benchmarks together (each one third), both tasks, m = 50 and 200
@@ -15,7 +15,7 @@
  * kept as a backup and not read.
  */
 
-export const SOURCE = { repo: 'VallixLabs/valli', commit: 'deddeca', path: 'benchmarks/raw/' };
+export const SOURCE = { repo: 'VallixLabs/valli', commit: '79b7127', path: 'benchmarks/raw/' };
 
 export type Task = 'classification' | 'regression';
 export type Field = 'in_context' | 'all';

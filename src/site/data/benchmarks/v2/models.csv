@@ -21,6 +21,7 @@ mitra_v2,Mitra-v2,business,fine-tuning foundation model,run inference-only here 
 iltm,iLTM,business,fine-tuning foundation model,run inference-only here (tree-free r128bn checkpoint)
 causilo,Causilo,business,in-context foundation model,
 exaone_tabular,EXAONE Tabular,business,in-context foundation model,
+inpriora,Inpriora,business,in-context foundation model,
 kumo_tabular,Kumo-Tabular L,business,in-context foundation model,
 kumo_tabular_medium,Kumo-Tabular M,business,in-context foundation model,
 kumo_tabular_small,Kumo-Tabular S,business,in-context foundation model,
@@ -69,6 +70,7 @@ tabstar,TabSTAR,scientific,fine-tuning foundation model,LoRA fine-tuned on each 
 iltm,iLTM,scientific,fine-tuning foundation model,fits an XGBoost embedding on each task (xgbrconcat checkpoint)
 causilo,Causilo,scientific,in-context foundation model,
 exaone_tabular,EXAONE Tabular,scientific,in-context foundation model,
+inpriora,Inpriora,scientific,in-context foundation model,
 kumo_tabular,Kumo-Tabular L,scientific,in-context foundation model,
 kumo_tabular_medium,Kumo-Tabular M,scientific,in-context foundation model,
 kumo_tabular_small,Kumo-Tabular S,scientific,in-context foundation model,
@@ -112,6 +114,7 @@ tabstar,TabSTAR,tabarena,fine-tuning foundation model,LoRA fine-tuned on each ta
 iltm,iLTM,tabarena,fine-tuning foundation model,fits an XGBoost embedding on each task (xgbrconcat checkpoint)
 causilo,Causilo,tabarena,in-context foundation model,
 exaone_tabular,EXAONE Tabular,tabarena,in-context foundation model,
+inpriora,Inpriora,tabarena,in-context foundation model,
 kumo_tabular,Kumo-Tabular L,tabarena,in-context foundation model,
 kumo_tabular_medium,Kumo-Tabular M,tabarena,in-context foundation model,
 kumo_tabular_small,Kumo-Tabular S,tabarena,in-context foundation model,

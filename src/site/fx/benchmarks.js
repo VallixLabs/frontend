@@ -322,7 +322,7 @@ const nameOf=(r,b,f)=>{const k=f==='all'?KIND[r.kind]||'':'',n=(data.notes[r.mod
 const intervalNote=b=>b==='overall'?'95% intervals: bootstrap over tables, resampled within each benchmark (1,000 draws).':SMALL.has(b)?`95% intervals here are over repetitions: ${BL(b)} has too few tables to resample them, so the interval shows the spread over repeated draws of the labelled rows, not across datasets.`:'95% intervals: bootstrap over tables (1,000 draws).';
 const COMMON=[
   'valli’s one-time set-up uses up to 1,000 labelled rows of each table, set aside and never scored; the other models see only the context rows.',
-  'Two more in-context models, Inpriora and LimiX-2-1016, are still being run and will be added; places and win rates may shift.',
+  'One more in-context model, LimiX-2-1016, is still being run and will be added; places and win rates may shift.',
 ];
 
 /* ================= controls: one state per slide ================= */
