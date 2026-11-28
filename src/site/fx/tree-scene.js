@@ -623,7 +623,7 @@ export function mountTree({ section, canvas, overlay }) {
   // The stops span the whole pinned range: Tvarita (stop 4) is where the frame stops being pinned, so there is no
   // stretch after it where scrolling moves nothing (0.86 left 14% of the range, about 3/4 of a screen, as dead scroll).
   const HOLD = 1;
-  let this_perm = null, frozen = false, W = 1, H = 1, uT = 0, uC = -1, inView = true, dirty = true, last = performance.now(), raf = 0, lastActive = -1;
+  let this_perm = null, frozen = false, W = 1, H = 1, uT = 0, uC = -1, inView = true, wasOut = false, dirty = true, last = performance.now(), raf = 0, lastActive = -1;
   const resize = () => { const r = canvas.getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height); renderer.setSize(W, H, false); dirty = true; };
   const readScroll = () => { const r = section.getBoundingClientRect(); const span = Math.max(1, r.height - innerHeight); uT = clamp01(-r.top / span / HOLD) * 4; inView = r.bottom > -50 && r.top < innerHeight + 50; };
   const pos = V(0, 0, 0), tgt = V(0, 0, 0), proj = V(0, 0, 0); let offX = 0, offY = 0, offYn = 0;
@@ -644,8 +644,10 @@ export function mountTree({ section, canvas, overlay }) {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (!frozen) readScroll(); if (!inView) return;
-    if (uC < 0) uC = uT;
+    if (!frozen) readScroll(); if (!inView) { wasOut = true; return; }
+    // back in view (a link that jumps here, scrolling back up from below): start at where the page is, not where the
+    // tree was when it went out of view, so it does not ease through the stops in between
+    if (uC < 0 || wasOut) { uC = uT; wasOut = false; dirty = true; }
     const prev = uC; uC += (uT - uC) * (1 - Math.exp(-dt * 11));
     if (Math.abs(uT - uC) < 1e-4) uC = uT;
     if (Math.abs(prev - uC) > 1e-6) dirty = true;

@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { Logo } from './Logo';
@@ -8,11 +8,21 @@ import { Logo } from './Logo';
 const label: CSSProperties = { fontFamily: "'Source Sans 3', system-ui, sans-serif", fontWeight: 600, fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase' };
 const pad = 'clamp(16px, 4vw, 56px)';
 
-/** A link to a section of the landing page: a plain in-page anchor there, a route + hash elsewhere. */
+/** The products' stops in the landing page's tree section (anchors in Home.tsx). */
+const STOPS = new Set(['valli', 'skandha', 'mula', 'tvarita']);
+
+/** A link to a section of the landing page: a plain in-page anchor there, a route + hash elsewhere. A product's stop is
+ *  jumped to rather than scrolled to: a smooth scroll would play the whole tree section on the way. */
 function ToSection({ hash, home, style, className, children }: { hash: string; home: boolean; style?: CSSProperties; className?: string; children: ReactNode }) {
-  return home
-    ? <a href={'#' + hash} style={style} className={className}>{children}</a>
-    : <Link to={'/#' + hash} style={style} className={className}>{children}</Link>;
+  if (!home) return <Link to={'/#' + hash} style={style} className={className}>{children}</Link>;
+  const jump = STOPS.has(hash) ? (e: MouseEvent<HTMLAnchorElement>) => {
+    const el = document.getElementById(hash);
+    if (!el || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    try { history.pushState(history.state, '', '#' + hash); } catch { /* the hash is a convenience */ }
+    el.scrollIntoView({ behavior: 'instant' });
+  } : undefined;
+  return <a href={'#' + hash} onClick={jump} style={style} className={className}>{children}</a>;
 }
 
 export function Arrow() {
@@ -111,7 +121,7 @@ export function SiteFooter({ page, footerRef }: { page: Page; footerRef?: Ref<HT
         </div>
         <div style={footCol}>
           <div style={footHead}>Products</div>
-          <ToSection hash="ecosystem" home={home}>Valli</ToSection><ToSection hash="ecosystem" home={home}>Skandha</ToSection><ToSection hash="ecosystem" home={home}>Tvarita</ToSection>
+          <ToSection hash="valli" home={home}>Valli</ToSection><ToSection hash="skandha" home={home}>Skandha</ToSection><ToSection hash="tvarita" home={home}>Tvarita</ToSection>
         </div>
         <div style={footCol}>
           <div style={footHead}>Company</div>

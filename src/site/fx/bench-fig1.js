@@ -124,8 +124,10 @@ function build(){
   const items=order.filter(m=>!m.ours).sort((a,b)=>b.y-a.y).map(m=>{
     const grp=S('g',{opacity:animate?0:1},labels);
     const lab=S('text',{'font-family':SANS,'font-size':lf,fill:LAB,...halo,'stroke-width':4},grp);
-    // NVIDIA's, Prior Labs' and Google's models: the company in bold over the name; the others: the name alone
-    const tl=(m.by?[[m.by,700,INK]]:[]).concat([[m.n,m.by?500:600,LAB]]).map(([s,fw,c])=>{const t=S('tspan',{'font-weight':fw,fill:c},lab);t.textContent=s;return t;});
+    // NVIDIA's, Prior Labs' and Google's models: the company in bold over the name; the others, and every model on a
+    // phone-sized chart (too little room): the name alone
+    const by=W<560?'':m.by;
+    const tl=(by?[[by,700,INK]]:[]).concat([[m.n,by?500:600,LAB]]).map(([s,fw,c])=>{const t=S('tspan',{'font-weight':fw,fill:c},lab);t.textContent=s;return t;});
     m.lab=grp;
     const w=Math.max(...tl.map(t=>t.getComputedTextLength()))+6,h=tl.length*lh+5,r=m.r;   // 2-3 px of air around the lines
     // each side as the label's box (left, top), the anchor of its lines, and how far off it stands (0 = beside the dot)

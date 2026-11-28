@@ -67,6 +67,7 @@ export default function Home() {
   const footerRef = useRef<HTMLElement>(null);
   const loaderRef = useRef<HTMLDivElement>(null);
   const loaderLogoRef = useRef<HTMLDivElement>(null);
+  const loaderBgRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<SVGGElement>(null);
   const vPathRef = useRef<SVGPathElement>(null);
   const vCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -126,17 +127,23 @@ export default function Home() {
   // 180 px, 280 px on screens under 500 px tall such as phones held sideways, where the hero then scrolls). The chart
   // keeps a fixed aspect ratio and is the largest that fits inside its part, up to 1,600 px wide, so it is never cut:
   // 2.9:1 on wide screens (the team's figure, make_hero_grid.py, has a 2.4:1 plot box; ours is wider and ends at
-  // 300k), 1.6:1 on tablets, 1:1 on phones (there the width is what limits it). The chart (fx/bench-fig1.js) redraws
-  // itself at the new size.
+  // 300k), 1.6:1 on tablets. On phones it always spans the width (4% from each edge) and is square, or flatter, down to
+  // 1.4:1, where the browser's bars leave less height (square again where even that would not fit). The chart (fx/bench-fig1.js) redraws itself at the new size.
   useEffect(() => {
     const host = heroRef.current, area = heroAreaRef.current;
     if (!host || !area) return;
     const fit = () => {
       const availW = Math.min(1600, area.clientWidth), availH = area.clientHeight - 26;   // less its padding
-      const ratio = availW >= 900 ? 2.9 : availW >= 560 ? 1.6 : 1;
-      const w = Math.max(200, Math.floor(Math.min(availW, availH * ratio)));
+      let w, h;
+      if (availW >= 560) {   // fixed proportions, the largest that fits
+        const ratio = availW >= 900 ? 2.9 : 1.6;
+        w = Math.max(200, Math.floor(Math.min(availW, availH * ratio))); h = Math.floor(w / ratio);
+      } else {               // phones: always the full width (4% from each edge); square, or flatter (to 1.4:1) to fit;
+        //                      where even that does not fit (the smallest phones), square, and the hero scrolls
+        w = Math.floor(availW); h = Math.floor(availH >= w / 1.4 ? Math.min(w, availH) : w);
+      }
       host.style.width = w + 'px';
-      host.style.height = Math.floor(w / ratio) + 'px';
+      host.style.height = h + 'px';
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -169,13 +176,13 @@ export default function Home() {
 
     const exitLoader = () => {
       if (exited || !alive) return; exited = true;
-      const box = loaderLogoRef.current!, nav = navLogoRef.current!, ov = loaderRef.current!;
+      const box = loaderLogoRef.current!, nav = navLogoRef.current!, ov = loaderRef.current!, bg = loaderBgRef.current!;
       const A = box.getBoundingClientRect(), B = (nav.firstElementChild as HTMLElement).getBoundingClientRect();
       const sc = B.width / A.width, dx = B.left - A.left, dy = B.top - A.top;
       const EZ = 'cubic-bezier(.75,0,.2,1)', D = 1100;
       progRef.current?.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 400, easing: 'ease-in', fill: 'forwards' });
       box.animate([{ transform: 'none' }, { transform: `translate(${dx}px,${dy}px) scale(${sc})` }], { duration: D, delay: 150, easing: EZ, fill: 'forwards' });
-      ov.animate([{ backgroundColor: 'rgba(246,245,242,1)' }, { backgroundColor: 'rgba(246,245,242,0)' }], { duration: 800, delay: 550, easing: 'ease-in-out', fill: 'forwards' });
+      bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, delay: 550, easing: 'ease-in-out', fill: 'forwards' });
       later(startPage, 700);
       later(() => {
         nav.style.opacity = '1'; ov.style.display = 'none'; document.documentElement.style.overflow = '';
@@ -184,6 +191,13 @@ export default function Home() {
         if (target) target.scrollIntoView({ behavior: 'instant' });
       }, D + 170);
     };
+
+    // The heavy work (building the tree's geometry, the chart) waits until the loader's logo has finished drawing: the
+    // logo's strokes are drawn on the main thread, and a long task in the middle of them is the stutter one sees.
+    let logoDone = () => {};
+    const logoDrawn = withLoader ? new Promise<void>((res) => { logoDone = res; }) : Promise.resolve();
+    /** After the logo is drawn and one more frame is painted. */
+    const afterLogo = () => logoDrawn.then(() => new Promise<void>((res) => requestAnimationFrame(() => setTimeout(res, 0))));
 
     if (!withLoader) {
       // Returning to the page: no loader, show it straight away (at the linked section, if any).
@@ -202,6 +216,9 @@ export default function Home() {
         const L = p.getTotalLength(); p.style.strokeDasharray = String(L); p.style.strokeDashoffset = String(L);
         p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 800, delay: i * 80, easing: EZ, fill: 'forwards' });
       });
+      let vDone = false, textDone = false;
+      const drawn = () => { if (vDone && textDone) logoDone(); };
+      later(logoDone, 4000);   // whatever happens to the image, the page goes on
       const vp = vPathRef.current, cv = vCanvasRef.current;
       if (vp && cv) {
         const L = vp.getTotalLength(), P = new Path2D(vp.getAttribute('d')!), img = new Image();
@@ -209,33 +226,47 @@ export default function Home() {
         cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
         const g = cv.getContext('2d')!, k = cv.width / 1830;
         const ez = (x: number) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        // the logo image, decoded and scaled to the canvas once, so each frame copies it 1:1 (no decode or rescale mid-way)
+        const pre = document.createElement('canvas');
         const paint = (p: number) => {
           g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cv.width, cv.height);
           if (p <= 0) return;
           g.setTransform(k, 0, 0, k, 0, 0);
           g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 128; g.strokeStyle = '#fff';
           g.setLineDash([L * p + 0.01, L + 200]); g.stroke(P);
-          g.setLineDash([]); g.globalCompositeOperation = 'source-in'; g.drawImage(img, 0, 0, 1830, 705);
+          g.setLineDash([]); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.drawImage(pre, 0, 0);
         };
-        img.onload = () => {
+        img.onload = async () => {
+          try { await img.decode(); } catch { /* drawn below either way */ }
+          if (!alive) return;
+          pre.width = cv.width; pre.height = cv.height; pre.getContext('2d')!.drawImage(img, 0, 0, cv.width, cv.height);
           const s0 = performance.now() + 420;
-          const f = (now: number) => { const p = Math.max(0, Math.min(1, (now - s0) / 1250)); paint(ez(p)); if (p < 1 && alive) vRaf = requestAnimationFrame(f); };
+          const f = (now: number) => { const p = Math.max(0, Math.min(1, (now - s0) / 1250)); paint(ez(p)); if (p < 1 && alive) vRaf = requestAnimationFrame(f); else { vDone = true; drawn(); } };
           vRaf = requestAnimationFrame(f);
         };
+        img.onerror = () => { vDone = true; drawn(); };
         img.src = '/logo-v.png';
-      }
-      textImgRef.current?.animate(
+      } else vDone = true;
+      const textAnim = textImgRef.current?.animate(
         [{ clipPath: 'inset(0 75% 0 0)', opacity: 0, transform: 'translateY(8px)' }, { clipPath: 'inset(0 0% 0 0)', opacity: 1, transform: 'none' }],
         { duration: 850, delay: 1350, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
-      const t0 = performance.now(), MIN = 2300;
-      let shown = 0;
+      if (textAnim) textAnim.finished.then(() => { textDone = true; drawn(); }, () => { textDone = true; drawn(); }); else textDone = true;
+      // The progress bar is a compositor animation (transform), so it keeps moving while the main thread builds the
+      // tree; it runs to 92% over the loader's least time, then to 100% once everything is ready.
+      const t0 = performance.now(), MIN = 2300, bar = barRef.current;
+      const barAnim = bar?.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(0.92)' }], { duration: MIN + 1200, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' });
+      const barNow = () => { if (!bar) return 1; const m = getComputedStyle(bar).transform, a = m.startsWith('matrix(') ? parseFloat(m.slice(7)) : 0; return Number.isFinite(a) ? a : 0; };
+      let finishing = false;
       const step = (now: number) => {
-        const real = Object.values(tasks).filter(Boolean).length / Object.keys(tasks).length;
-        const target = Math.min(real, Math.min(1, (now - t0) / MIN));
-        shown += (target - shown) * 0.12; if (target - shown < 0.002) shown = target;
-        if (barRef.current) barRef.current.style.transform = 'scaleX(' + shown.toFixed(4) + ')';
-        if (pctRef.current) pctRef.current.textContent = String(Math.round(shown * 100)).padStart(2, '0') + '%';
-        if (shown >= 0.999 && real >= 1) later(exitLoader, 250); else loaderRaf = requestAnimationFrame(step);
+        if (pctRef.current) pctRef.current.textContent = String(Math.round(barNow() * 100)).padStart(2, '0') + '%';
+        if (!finishing && Object.values(tasks).every(Boolean) && now - t0 >= MIN) {
+          finishing = true;
+          const from = barNow(); barAnim?.cancel();
+          const fin = bar?.animate([{ transform: `scaleX(${from})` }, { transform: 'scaleX(1)' }], { duration: 320, easing: 'ease-out', fill: 'forwards' });
+          const go = () => { if (pctRef.current) pctRef.current.textContent = '100%'; later(exitLoader, 180); };
+          if (fin) fin.finished.then(go, go); else go();
+        }
+        if (!exited && alive) loaderRaf = requestAnimationFrame(step);
       };
       loaderRaf = requestAnimationFrame(step);
       later(() => { Object.keys(tasks).forEach(done); }, 9000); // safety
@@ -245,10 +276,16 @@ export default function Home() {
     const onLoad = () => done('load');
     if (document.readyState === 'complete') done('load'); else addEventListener('load', onLoad, { once: true });
 
-    import('./fx/access-grid.js').then((m) => {
+    // The access grid and the footer's vines are built when they come near the screen (never during the loader).
+    const whenNear = (el: Element | null, fn: () => void) => {
+      if (!el) return;
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); fn(); } }, { rootMargin: '800px 0px' });
+      io.observe(el); kills.push(() => io.disconnect());
+    };
+    whenNear(accessGridRef.current, () => import('./fx/access-grid.js').then((m) => {
       if (alive && accessGridRef.current) kills.push(m.accessGrid(accessGridRef.current, { eventTarget: accessRef.current ?? undefined }));
-    }).catch((e) => console.error(e));
-    import('./fx/vine-art.js').then((V) => { if (alive && footerRef.current) kills.push(V.footerVines(footerRef.current)); }).catch((e) => console.error(e));
+    }).catch((e) => console.error(e)));
+    whenNear(footerRef.current, () => import('./fx/vine-art.js').then((V) => { if (alive && footerRef.current) kills.push(V.footerVines(footerRef.current)); }).catch((e) => console.error(e)));
     // Previous benchmark (valli @ 9c677da, before valli 1.0), kept as a backup: the chart read data/hero.json (built by
     // scripts/export_benchmarks.py; its source files are now in data/benchmarks/v0/) with the old renderer,
     // fx/bench-fig1.v0.js.
@@ -270,11 +307,12 @@ export default function Home() {
     // }).catch((e) => { console.error(e); done('hero'); });
     // The valli team's hero (valli @ 9448147, benchmarks/raw/hero_v2/, copied to data/benchmarks/v2/hero_v2/): Elo at
     // 50 labelled rows against compute to build each model.
-    Promise.all([import('./fx/bench-fig1.js'), import('./herodata').then((D) => D.loadHero())]).then(([m, heroData]) => {
+    // Both load now; they are built after the logo is drawn: the chart, then (a frame later) the tree.
+    const heroBuilt = Promise.all([import('./fx/bench-fig1.js'), import('./herodata').then((D) => D.loadHero()), afterLogo()]).then(([m, heroData]) => {
       if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData }); if (playHeroWhenReady) hero.play(); }
       done('hero');
     }).catch((e) => { console.error(e); done('hero'); });
-    import('./fx/tree-scene.js').then((m) => {
+    Promise.all([import('./fx/tree-scene.js'), heroBuilt.then(afterLogo)]).then(([m]) => {
       if (alive && treeRef.current && canvasRef.current && overlayRef.current && !tree) {
         tree = m.mountTree({ section: treeRef.current, canvas: canvasRef.current, overlay: overlayRef.current });
       }
@@ -315,6 +353,11 @@ export default function Home() {
       </section>
 
       <section id="ecosystem" ref={treeRef} style={{ position: 'relative', height: '640vh', background: '#f6f5f2', marginTop: 120 }}>
+        {/* Where each product's stop is, for links (the footer's Products): the tree shows stop k when the page has scrolled
+            k / 4 of the way through the section's 540vh of travel (fx/tree-scene.js, yOf). */}
+        {([['valli', 1], ['skandha', 2], ['mula', 3], ['tvarita', 4]] as const).map(([id, k]) => (
+          <span key={id} id={id} aria-hidden="true" style={{ position: 'absolute', top: `${135 * k}vh`, left: 0, width: 1, height: 1, pointerEvents: 'none' }} />
+        ))}
         <div style={{ position: 'sticky', top: 0, height: '100vh', overflow: 'hidden', borderTop: '1px solid #e3e1dc' }}>
           <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
           <div ref={overlayRef} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
@@ -464,7 +507,8 @@ export default function Home() {
 
       <SiteFooter page="home" footerRef={footerRef} />
 
-      {withLoader && <div ref={loaderRef} style={{ position: 'fixed', inset: 0, zIndex: 200, background: '#f6f5f2', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+      {withLoader && <div ref={loaderRef} style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+        <div ref={loaderBgRef} style={{ position: 'absolute', inset: 0, background: '#f6f5f2', willChange: 'opacity' }} />
         <div ref={loaderLogoRef} style={{ position: 'relative', width: 'min(460px, 72vw)', aspectRatio: '1830 / 705', transformOrigin: '0 0', willChange: 'transform' }}>
           <svg viewBox="0 0 1830 705" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
             <g ref={gridRef} fill="none" stroke="#bdb9b2" strokeWidth={11}><LogoGridPaths /></g>
@@ -473,7 +517,7 @@ export default function Home() {
           <canvas ref={vCanvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
           <img ref={textImgRef} src="/logo-text.png" alt="Vallix Labs" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', clipPath: 'inset(0 75% 0 0)', opacity: 0 }} />
         </div>
-        <div ref={progRef} style={{ display: 'flex', flexDirection: 'column', gap: 12, width: 'min(460px, 72vw)', marginTop: 56 }}>
+        <div ref={progRef} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 12, width: 'min(460px, 72vw)', marginTop: 56 }}>
           <div style={{ position: 'relative', height: 1, background: '#dcdad4', overflow: 'hidden' }}><div ref={barRef} style={{ position: 'absolute', inset: 0, background: '#141414', transformOrigin: '0 50%', transform: 'scaleX(0)' }} /></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: sans, fontWeight: 600, fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: '#6c6963' }}><span>Loading</span><span ref={pctRef}>00%</span></div>
         </div>
