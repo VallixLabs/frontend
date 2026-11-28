@@ -1,6 +1,6 @@
 // Fig. 01: quality (Elo) against the compute it took to build each model: the valli team's hero, redrawn from the
 // team's own plotting code (PriorFM hero/grid/make_hero_grid.py → valli benchmarks/raw/hero_v2/hero.png) in the site's
-// chart language. Taken from that code: the x range (150 to 1.5M GPU-hours, log), y padded by 12% of its span, grid
+// chart language. Taken from that code: the x axis from 150 GPU-hours (log), y padded by 12% of its span, grid
 // lines along y only, the released models' frontier as a step line over a filled region, valli's dotted line down to
 // the x-axis, its soft halo, and the label offsets (below right; TabPFN-3 below left; TabICLv2 to the left). Changed
 // for the site: valli's level line runs left to the y-axis (the team's runs right) with its name to the right; the
@@ -51,12 +51,15 @@ function build(){
   const V=M.find(m=>m.ours),rel=M.filter(m=>!m.ours);
 
   // ---- plot box: room on the left for the y title and ticks, below for the x ticks and title ----
-  const X0=narrow?(fs>11?66:57):78,Y0=narrow?8:10,X1=W-(narrow?8:14),Y1=H-(narrow?40:52);
+  const X0=narrow?(fs>11?64:54):78,Y0=narrow?8:10,X1=W-(narrow?2:14),Y1=H-(narrow?40:52);   // phones: close to the edges
 
-  // ---- scales (make_hero_grid.py): x log 150 to 1.5M GPU-hours (widened if a model falls outside), y ± 12%; on
-  //      phones x fits the models, which spreads the crowded middle over more of the narrow width ----
-  const hs=M.map(m=>Math.log10(m.x)),fit0=Math.min(...hs)-.25,fit1=Math.max(...hs)+.2;
-  const LH0=narrow?fit0:Math.min(Math.log10(150),fit0),LH1=narrow?fit1:Math.max(Math.log10(1.5e6),fit1);
+  // ---- scales (make_hero_grid.py): x log from 150 GPU-hours (lower if a model falls below), y ± 12%; on phones x
+  //      starts at the cheapest model, which spreads the crowded middle over more of the narrow width ----
+  //      x ends just after the 300k tick (the team's ends at 1.5M, an empty stretch past the last model), or after the
+  //      costliest model if one is past it
+  const hs=M.map(m=>Math.log10(m.x)),fit0=Math.min(...hs)-.25,L300=Math.log10(3e5),tail=narrow?16:22;
+  const LH0=narrow?fit0:Math.min(Math.log10(150),fit0);
+  const LH1=Math.max(Math.max(...hs)+.08,L300+tail*(L300-LH0)/Math.max(1,X1-X0-tail));
   const yv=M.map(m=>m.y),lo=Math.min(...yv),hi=Math.max(...yv),span=hi-lo||1,P0=lo-.12*span,P1=hi+.12*span;
   const xs=h=>X0+(Math.log10(h)-LH0)/(LH1-LH0)*(X1-X0),ys=p=>Y1-(p-P0)/(P1-P0)*(Y1-Y0);
 
@@ -75,7 +78,7 @@ function build(){
   S('path',{d:`M${X0} ${Y0} V${Y1} H${X1}`,stroke:MID,'stroke-width':1.2,fill:'none'},g);
   const ttl={'font-family':SANS,'font-weight':700,'font-size':narrow?10:12,'letter-spacing':narrow?1.2:1.6,fill:INK};
   T(g,(X0+X1)/2,Y1+(narrow?33:43),'COMPUTE TO BUILD THE MODEL',{...ttl,'text-anchor':'middle'});
-  T(g,0,0,'QUALITY',{...ttl,'text-anchor':'middle',transform:`translate(${narrow?11:18} ${(Y0+Y1)/2}) rotate(-90)`});
+  T(g,0,0,'QUALITY',{...ttl,'text-anchor':'middle',transform:`translate(${narrow?9:18} ${(Y0+Y1)/2}) rotate(-90)`});
 
   // ---- the released models' frontier: the best measure reached for at most a given compute ----
   const fr=[];let top=-Infinity;rel.slice().sort((a,b)=>a.x-b.x).forEach(m=>{if(m.y>top){fr.push(m);top=m.y;}});
