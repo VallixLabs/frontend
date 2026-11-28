@@ -51,6 +51,8 @@ type Studio = { order: string[]; active: string; seq: number; proj: Record<strin
 
 const POLL_MS = 5000;
 const SHOW_ROWS = 200;
+/** The widest a column of the table preview gets, px; content beyond it wraps. */
+const COL_MAX = 280;
 const VINE = 'M4 30C40 18 70 38 110 26S180 16 220 28S300 36 336 22';
 const GONE = 'This project’s table is no longer on the server. Vallix keeps your 20 latest tables, and none after a restart. Add it again.';
 
@@ -422,7 +424,10 @@ export default function StudioPage() {
     const rows: { n: number; cells: string[]; pred: Prediction | null }[] = P
       ? P.page.rows.map((r) => ({ n: r.i + 1, cells: r.cells, pred: r.pred ? { row: r.i, ...r.pred } : null }))
       : table.rows.slice(0, SHOW_ROWS).map((cells, i) => ({ n: i + 1, cells, pred: null }));
-    const cols = '56px repeat(' + table.columns.length + ', minmax(124px, 1fr))' + (P ? ' minmax(156px, 1fr) 176px' : '');
+    // Each column is as wide as its widest cell (header included) plus padding, up to COL_MAX; longer content wraps.
+    // The last track takes any width left over, so a narrow table does not stretch its columns.
+    const fit = 'fit-content(' + COL_MAX + 'px)';
+    const cols = 'max-content repeat(' + table.columns.length + ', ' + fit + ')' + (P ? ' ' + fit + ' ' + fit : '') + ' minmax(0, 1fr)';
     return { ti, rows, cols };
   }, [table, target, P]);
 
@@ -668,25 +673,25 @@ export default function StudioPage() {
           {file && cur.parse === 'done' && table && view && (
             <>
               <div key={'grid-' + pid} ref={gridRef} className="st-grid" role="table" aria-label={'Preview of ' + table.name} aria-rowcount={table.nRows + 1}>
-                <div style={{ width: 'max-content', minWidth: '100%' }}>
-                  <div role="row" className="st-row st-thead" style={{ gridTemplateColumns: view.cols }}>
-                    <div role="columnheader" className="st-rowhead" style={{ height: 40, lineHeight: '40px', background: '#efeee9', fontSize: 11 }}>#</div>
+                <div className="st-table" style={{ gridTemplateColumns: view.cols }}>
+                  <div role="row" className="st-row st-thead">
+                    <div role="columnheader" className="st-rowhead" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', background: '#efeee9', fontSize: 11 }}>#</div>
                     {table.columns.map((c, i) => (
                       <div key={c.name} role="columnheader" className="st-colhead" style={{ background: i === view.ti ? '#e3ead9' : '#efeee9' }}>
                         <button type="button" className="st-colbtn" onClick={() => void chooseTarget(c.name)} disabled={busy && i !== view.ti} title={i === view.ti ? c.name + ' is the column to predict' : 'Predict ' + c.name}>
                           <span className="st-mono" style={{ flex: 'none', fontSize: 10.5, fontWeight: 500, color: '#5d5a54' }}>{c.type === 'number' ? '#' : 'Aa'}</span>
-                          <span className="st-ellipsis">{c.name}</span>
+                          <span className="st-colname">{c.name}</span>
                           {i === view.ti && <span style={{ flex: 'none', marginLeft: 'auto', padding: '2px 6px', background: '#2e5c36', color: '#f6f5f2', fontSize: 9.5, letterSpacing: '.12em', textTransform: 'uppercase' }}>Target</span>}
                         </button>
                       </div>
                     ))}
                     {P && <>
-                      <div role="columnheader" data-pred-col className="st-colhead" style={{ background: '#2e5c36', color: '#f6f5f2' }}><span className="st-ellipsis" style={{ fontSize: 13.5, fontWeight: 600 }}>Predicted {P.target}</span></div>
-                      <div role="columnheader" className="st-colhead" style={{ background: '#2e5c36', color: '#f6f5f2' }}><span className="st-ellipsis" style={{ fontSize: 13.5, fontWeight: 600 }}>{isReg ? '± 95% interval' : 'Confidence'}</span></div>
+                      <div role="columnheader" data-pred-col className="st-colhead" style={{ background: '#2e5c36', color: '#f6f5f2' }}><span className="st-colname" style={{ fontSize: 13.5, fontWeight: 600 }}>Predicted {P.target}</span></div>
+                      <div role="columnheader" className="st-colhead" style={{ background: '#2e5c36', color: '#f6f5f2' }}><span className="st-colname" style={{ fontSize: 13.5, fontWeight: 600 }}>{isReg ? '± 95% interval' : 'Confidence'}</span></div>
                     </>}
                   </div>
                   {view.rows.map((r) => (
-                    <div key={r.n} role="row" className="st-row" style={{ gridTemplateColumns: view.cols }}>
+                    <div key={r.n} role="row" className="st-row">
                       <div role="rowheader" className="st-rowhead">{r.n}</div>
                       {table.columns.map((c, i) => {
                         const v = r.cells[i] ?? '', m = isMissing(v);
