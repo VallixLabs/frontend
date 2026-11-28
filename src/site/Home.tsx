@@ -124,14 +124,14 @@ export default function Home() {
   // Below the navbar the hero is split in two equal halves: the titles and button in the top one, the chart in the bottom
   // one (if the text needs more than its half, on very short screens, it takes what it needs and the chart the rest,
   // at least 180 px, 280 px on screens under 500 px tall such as phones held sideways, where the hero then scrolls). The chart keeps a fixed aspect ratio and is the largest that fits inside its half, so it is never
-  // cut: 2.4:1 on wide screens (the plot box of the team's figure, make_hero_grid.py: 0.9 × 14 in by 0.76 × 7 in),
-  // 1.6:1 on tablets, 1:1 on phones. The chart (fx/bench-fig1.js) redraws itself at the new size.
+  // cut: 2.7:1 on wide screens (the plot box of the team's figure, make_hero_grid.py: 0.9 × 14 in by 0.76 × 7 in, is
+  // 2.4:1; widened by an eighth), 1.6:1 on tablets, 1:1 on phones (there the width is what limits the chart). The chart (fx/bench-fig1.js) redraws itself at the new size.
   useEffect(() => {
     const host = heroRef.current, area = heroAreaRef.current;
     if (!host || !area) return;
     const fit = () => {
       const availW = Math.min(1400, area.clientWidth), availH = area.clientHeight - 26;   // its padding: as the text half's, so the halves match
-      const ratio = availW >= 900 ? 2.4 : availW >= 560 ? 1.6 : 1;
+      const ratio = availW >= 900 ? 2.7 : availW >= 560 ? 1.6 : 1;
       const w = Math.max(200, Math.floor(Math.min(availW, availH * ratio)));
       host.style.width = w + 'px';
       host.style.height = Math.floor(w / ratio) + 'px';
