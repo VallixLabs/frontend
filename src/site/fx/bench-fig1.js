@@ -1,5 +1,5 @@
 // Fig. 01: quality (Elo) against the compute it took to build each model: the valli team's hero, redrawn from the
-// team's own plotting code (PriorFM hero/grid/make_hero_grid.py → valli benchmarks/raw/hero_v2/hero.png) in the site's
+// team's own plotting code (PriorFM hero/grid/make_hero_grid.py → valli benchmarks/raw/grid/hero.png) in the site's
 // chart language. Taken from that code: the x axis from 150 GPU-hours (log), y padded by 12% of its span, grid
 // lines along y only, the released models' frontier as a step line over a filled region, valli's dotted line down to
 // the x-axis, its soft halo, and the label offsets (below right; TabPFN-3 below left; TabICLv2 to the left). Changed

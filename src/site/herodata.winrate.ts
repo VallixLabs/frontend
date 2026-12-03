@@ -1,6 +1,6 @@
 /**
  * BACKUP, not imported: the numbers of the first hero (win rate), drawn by fx/bench-fig1.winrate.js. The live chart
- * reads herodata.ts (Elo, data/benchmarks/v2/hero_v2/). The files below are now the valli @ 79b7127 regeneration
+ * reads herodata.ts (Elo, data/benchmarks/grid/). The files below are now the valli @ 79b7127 regeneration
  * (Inpriora added).
  *
  * The landing chart's numbers: the valli team's hero figure data (github VallixLabs/valli @ deddeca,

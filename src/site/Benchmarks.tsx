@@ -6,7 +6,7 @@ import type { BenchmarksView } from './fx/benchmarks';
 
 /**
  * "Benchmarks", ported from the Claude Design file `Benchmarks.dc.html`: a row of tabs over the benchmark, drawn by
- * the design's benchmarks.js from the valli team's benchmark files (data/benchmarks/v2/*.csv, read by benchdata.ts).
+ * the design's benchmarks.js from the valli team's benchmark files (data/benchmarks/grid/*.csv, read by benchdata.ts).
  * A tab swaps its slide in place, as do ← and →; the URL hash names the slide (#leaderboard, #accuracy,
  * #calibration), so a link can open one.
  */

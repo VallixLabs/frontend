@@ -1,22 +1,24 @@
 /**
- * The landing chart's numbers: the valli team's hero (github VallixLabs/valli @ 9448147, benchmarks/raw/hero_v2/),
- * copied verbatim into data/benchmarks/v2/hero_v2/ and read here as CSV at run time (a lazy `?raw` import, so it loads
- * with the landing page only):
- *   hero_hover.csv   one row per model × quality measure (`metric`: elo, avg_rank, accuracy, auc) at 50 labelled rows:
- *                    y with its 95% interval, x = compute to build the model (H100-equivalent GPU-hours, published or
- *                    estimated, with a range), and the three short hover lines (`hover_1..3`)
- * How the team draws it: hero/grid/make_hero_grid.py (PriorFM repo); their spec: hero_v2/FRONTEND.source.md ("Hero");
- * what the numbers mean: hero_v2/README.source.md. Nothing here invents a number: rows are parsed and passed on as they
- * are; the only thing added is the company line over the names of NVIDIA's, Prior Labs' and Google's models (`by`, from
- * the file's `company` column).
+ * The landing chart's numbers: the valli team's hero on the 8-1,024-row grid (github VallixLabs/valli @ d5c751f,
+ * benchmarks/raw/grid/), copied verbatim into data/benchmarks/grid/ and read here as CSV at run time (a lazy `?raw`
+ * import, so it loads with the landing page only):
+ *   hero_hover.csv   one row per model × quality measure (`metric`: elo, avg_rank, accuracy, auc) × labelled rows (32,
+ *                    64) × field (`in_context`, or `all`: every model the team ran, Elo only): y with its 95% interval,
+ *                    x = compute to build the model (H100-equivalent GPU-hours, published or estimated, with a range),
+ *                    and the three short hover lines (`hover_1..3`)
+ * The team's spec: grid/FRONTEND.source.md ("Hero": 32 labelled rows, Elo with random forest = 1,000, the three real
+ * benchmarks together); what the numbers mean: grid/README.source.md. Nothing here invents a number: rows are parsed
+ * and passed on as they are; the only thing added is the company line over the names of NVIDIA's, Prior Labs' and
+ * Google's models (`by`, from the file's `company` column).
  *
- * The previous chart (win rate, data/benchmarks/v2/hero/) is kept, not imported, in herodata.winrate.ts.
+ * The first hero (win rate, data/benchmarks/v2/hero/) is kept, not imported, in herodata.winrate.ts.
  */
 
 export const OURS = 'kumo_small_pst1';   // valli's id in the hero files (name: "valli")
 
-/** The quality measure on y. README.source.md: "That is why the hero uses Elo." */
-export const HERO_METRIC = 'elo';
+/** The hero (FRONTEND.source.md): Elo with random forest = 1,000 (field `all`, the TabArena convention) at 32
+ *  labelled rows. The file also has 64 rows, and Elo among the in-context models only (field `in_context`). */
+export const HERO = { metric: 'elo', m: 32, field: 'all' };
 
 /** The companies the chart names over their models' names (the file's `company` -> the name shown); the other models
  *  are labelled by name only. The hover keeps every company's full name. */
@@ -65,25 +67,24 @@ function parseCsv(text: string, need: string[]): Record<string, string>[] {
 
 const num = (s: string) => { const v = Number(s); if (s === '' || Number.isNaN(v)) throw new Error(`not a number: "${s}"`); return v; };
 
-export function buildHero(hoverCsv: string, metric = HERO_METRIC): HeroData {
-  const rows = parseCsv(hoverCsv, ['model', 'name', 'company', 'metric', 'm', 'y', 'y_lo', 'y_hi', 'x', 'x_lo', 'x_hi', 'hover_1', 'hover_2', 'hover_3'])
-    .filter((r) => r.metric === metric);
-  if (!rows.length) throw new Error(`hero_hover.csv: no rows for ${metric}`);
-  const ms = [...new Set(rows.map((r) => num(r.m)))];
-  if (ms.length !== 1) throw new Error(`hero_hover.csv: ${metric} at more than one context size`);
-  if (new Set(rows.map((r) => r.model)).size !== rows.length) throw new Error(`hero_hover.csv: a model twice for ${metric}`);
+export function buildHero(hoverCsv: string, { metric, m, field } = HERO): HeroData {
+  const rows = parseCsv(hoverCsv, ['model', 'name', 'company', 'metric', 'm', 'field', 'y', 'y_lo', 'y_hi', 'x', 'x_lo', 'x_hi', 'hover_1', 'hover_2', 'hover_3'])
+    .filter((r) => r.metric === metric && num(r.m) === m && r.field === field);
+  const what = `${metric} at ${m} rows (${field})`;
+  if (!rows.length) throw new Error(`hero_hover.csv: no rows for ${what}`);
+  if (new Set(rows.map((r) => r.model)).size !== rows.length) throw new Error(`hero_hover.csv: a model twice for ${what}`);
   if (!rows.some((r) => r.model === OURS)) throw new Error('hero_hover.csv: no row for valli');
   const models = rows.map((r) => ({
     id: r.model, n: r.name, company: r.company, ours: r.model === OURS, by: BRAND[r.company] ? possessive(BRAND[r.company]) : '',
     y: num(r.y), yLo: num(r.y_lo), yHi: num(r.y_hi), x: num(r.x), xLo: num(r.x_lo), xHi: num(r.x_hi),
     hover: [r.hover_1, r.hover_2, r.hover_3] as [string, string, string],
   }));
-  return { metric, m: ms[0], models };
+  return { metric, m, models };
 }
 
 let loaded: Promise<HeroData> | undefined;
 /** The hero's data, loaded once per page view. */
 export function loadHero(): Promise<HeroData> {
-  loaded ??= import('./data/benchmarks/v2/hero_v2/hero_hover.csv?raw').then((h) => buildHero(h.default));
+  loaded ??= import('./data/benchmarks/grid/hero_hover.csv?raw').then((h) => buildHero(h.default));
   return loaded;
 }

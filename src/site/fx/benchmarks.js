@@ -1,13 +1,18 @@
 // The Benchmarks page's content, from the design's benchmarks.js (Benchmarks.dc.html): styles scoped under .vxb.
 // The design's layout (three slides, Leaderboard / Accuracy / Calibration, that swap in place, one sticky control bar
-// per slide; the page draws the tabs and calls show()) and figure types, with what the valli team asked these pages
-// to show (data/benchmarks/v2/README.source.md, "What we want shown"): per benchmark and task, at 50 labelled rows by
-// default and any other context size in the data, among the in-context models or all models: the leaderboard (place,
-// win rate, accuracy or R², calibration error) and the overall one, valli at every context size, accuracy and
-// calibration-error bars with 95% intervals, and reliability diagrams / quantile calibration plots.
-// The numbers are the team's files (data/benchmarks/v2/*.csv, parsed by ../benchdata.ts); nothing is computed here
-// beyond choosing, sorting and formatting rows. The page as it rendered the earlier benchmarks is kept, not
-// imported, in benchmarks.v1.js and benchmarks.v0.js.
+// per slide; the page draws the tabs and calls show()) and figure types, with what the valli team asks these pages to
+// show for the 8-1,024-row grid (data/benchmarks/grid/FRONTEND.source.md): per benchmark (overall, TabArena, real
+// scientific, real business, synthetic) and task (classification, regression, both), among the in-context models or
+// all models:
+//   Leaderboard  models × numbers of labelled rows, each cell the model's place by average rank (or its Elo); a click
+//                on a column sorts by it; hover gives the Elo and its 95% interval
+//   Accuracy     bars of ROC-AUC, accuracy, log loss (classification) or R², RMSE, CRPS (regression) at one number of
+//                rows, valli green, the rest grey, 95% intervals as whiskers
+//   Calibration  the same for ECE and Brier score, or quantile calibration error and 90% coverage, and valli's
+//                calibration curves next to the best-placed in-context models'
+// The numbers are the team's files (data/benchmarks/grid/*.csv, parsed by ../benchdata.ts); nothing is computed here
+// beyond choosing, sorting and formatting rows, and numbering places from average ranks as the team defines them.
+// The page as it rendered earlier benchmarks is kept, not imported, in benchmarks.v1.js and benchmarks.v0.js.
 const CSS = `.vxb{
   color-scheme:light;box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
@@ -226,27 +231,49 @@ const CSS_V2 = `
 .vxb .kpis div.nr b{color:var(--mid)}
 `;
 
-// One control bar per slide (the design's); the four option rows are rebuilt from what the data has for the choice.
+const CSS_V3 = `
+.vxb table.t.lbg{min-width:0}
+.vxb table.t.lbg th.c{min-width:58px;text-align:center;vertical-align:bottom;line-height:1.25}
+.vxb table.t.lbg th.c small{display:block;font-size:9px;letter-spacing:.04em;text-transform:none;color:var(--faint);font-weight:500;margin-top:2px}
+.vxb table.t.lbg th.c.sorted small{color:var(--mid)}
+.vxb table.t.lbg th.c.sorted::after{content:""}
+.vxb table.t.lbg th.c.sorted b::after{content:" ↓"}
+.vxb table.t.lbg th.c b{font-weight:600}
+.vxb table.t.lbg td.c{text-align:center}
+.vxb table.t.lbg td.sc{background:rgba(20,20,20,.035)}
+.vxb table.t.lbg tr.ours td.sc{background:rgba(46,92,54,.1)}
+.vxb table.t.lbg td.na{color:var(--faint)}
+.vxb table.t.lbg td.nm small{display:block;margin:1px 0 0;line-height:1.2}
+.vxb table.t.lbg td.nm{min-width:170px}
+@media(max-width:760px){.vxb table.t.lbg th.c{min-width:40px;padding:8px 4px}.vxb table.t.lbg td.c{padding:0 4px}.vxb table.t.lbg td.nm{min-width:112px}}
+`;
+
+// One control bar per slide (the design's); its option rows are rebuilt from what the data has for the choice.
+const SEGS = [
+  [['bench', 'Benchmark'], ['task', 'Task'], ['field', 'Models'], ['show', 'Cells show']],
+  [['bench', 'Benchmark'], ['task', 'Task'], ['m', 'Labelled rows'], ['field', 'Models'], ['measure', 'Measure']],
+  [['bench', 'Benchmark'], ['task', 'Task'], ['m', 'Labelled rows'], ['field', 'Models'], ['measure', 'Measure']],
+];
 const BAR = p => `<div class="bx-ctrls" data-p="${p}" role="group" aria-label="${['Leaderboard', 'Accuracy', 'Calibration'][p]} options"${p ? ' hidden' : ''}>`
-  + [['bench', 'Benchmark'], ['task', 'Task'], ['m', 'Labelled rows'], ['field', 'Models']].map(([k, l]) => `<div class="seg" data-k="${k}"><span class="lab">${l}</span><div class="pills"></div></div>`).join('') + '</div>';
+  + SEGS[p].map(([k, l]) => `<div class="seg" data-k="${k}"><span class="lab">${l}</span><div class="pills"></div></div>`).join('') + '</div>';
 const SWIPE = '<div class="swipe">Swipe the table for more columns →</div>';
+const CHART = `<div class="card">
+        <div class="chd"><span class="desc" data-r="ctx"></span><span class="mono" data-r="ctx2"></span></div>
+        <div class="cb"><div class="pw" data-r="w"><svg data-r="svg"></svg><div class="tip"></div></div></div>
+        <div class="cft"><div class="key" data-r="key"></div><ul class="stars" data-r="notes"></ul></div>
+      </div>`;
 const HTML = `<div class="bx">
   <div class="bx-bar"><div class="bx-bar-in">${BAR(0)}${BAR(1)}${BAR(2)}</div></div>
 
   <!-- ========== LEADERBOARD ========== -->
   <div class="bx-slide" data-p="0">
     <section class="sec" id="leaderboard">
-      <div class="sh"><h2>Leaderboard</h2><p>Every model sees the same labelled rows of each table (the context) and predicts the same held-out rows. Win rate is the share of head-to-head comparisons a model wins against the others on those rows. In-context models predict from the context without training on the table; “All models” adds foundation models that fine-tune on each table and classical models trained per table.</p></div>
+      <div class="sh"><h2>Leaderboard</h2><p>Every model sees the same labelled rows of each table (the context) and predicts the same 256 held-out rows, 30 times per table, at 8 to 1,024 labelled rows. Each cell is a model’s place at that number of rows: the models ordered by average rank, 1 = best. In-context models predict from the context without training on the table; “All models” adds the baselines trained on each table and the training foundation models.</p></div>
       <div class="kpis" data-r="kpis"></div>
       <div class="card">
         <div class="chd"><span class="desc" data-r="ctx"></span><span class="mono" data-r="ctx2"></span></div>
-        <div class="tw"><table class="t" data-r="lb"></table></div>${SWIPE}
+        <div class="pw" data-r="w"><div class="tw"><table class="t lbg" data-r="lb"></table></div>${SWIPE}<div class="tip"></div></div>
         <div class="tfoot"><ul class="stars" data-r="notes"></ul></div>
-      </div>
-      <div class="card" data-r="bymCard">
-        <div class="chd"><span class="desc" data-r="bymCtx"></span></div>
-        <div class="tw"><table class="t" data-r="bym"></table></div>${SWIPE}
-        <div class="tfoot"><ul class="stars" data-r="bymNotes"></ul></div>
       </div>
     </section>
   </div>
@@ -254,24 +281,16 @@ const HTML = `<div class="bx">
   <!-- ========== ACCURACY ========== -->
   <div class="bx-slide" data-p="1" hidden>
     <section class="sec" id="accuracy">
-      <div class="sh"><h2>Accuracy</h2><p>Share of held-out rows classified correctly, and R² of the predictions for regression. Higher is better.</p></div>
-      <div class="card">
-        <div class="chd"><span class="desc" data-r="ctx"></span><span class="mono" data-r="ctx2"></span></div>
-        <div class="cb"><div class="pw" data-r="w"><svg data-r="svg"></svg><div class="tip"></div></div></div>
-        <div class="cft"><div class="key" data-r="key"></div><ul class="stars" data-r="notes"></ul></div>
-      </div>
+      <div class="sh"><h2>Accuracy</h2><p>How close the predictions are to the truth on the held-out rows: ROC-AUC, accuracy and log loss for classification; R², RMSE and CRPS for regression.</p></div>
+      ${CHART}
     </section>
   </div>
 
   <!-- ========== CALIBRATION ========== -->
   <div class="bx-slide" data-p="2" hidden>
     <section class="sec" id="calibration">
-      <div class="sh"><h2>Calibration</h2><p>Whether a model’s stated confidence matches how often it is right: expected calibration error for classification, quantile calibration error for regression. Lower is better.</p></div>
-      <div class="card">
-        <div class="chd"><span class="desc" data-r="ctx"></span><span class="mono" data-r="ctx2"></span></div>
-        <div class="cb"><div class="pw" data-r="w"><svg data-r="svg"></svg><div class="tip"></div></div></div>
-        <div class="cft"><div class="key" data-r="key"></div><ul class="stars" data-r="notes"></ul></div>
-      </div>
+      <div class="sh"><h2>Calibration</h2><p>Whether a model’s stated confidence matches how often it is right: expected calibration error and Brier score for classification; quantile calibration error and the coverage of the 90% interval for regression.</p></div>
+      ${CHART}
       <div class="card">
         <div class="chd"><span class="desc" data-r="dctx"></span></div>
         <div class="pw" data-r="dw"><div class="diag" data-r="diag"></div><div class="tip"></div></div>
@@ -285,7 +304,7 @@ const HTML = `<div class="bx">
  *  returns { show(page, dir), destroy() }. */
 export function mountBenchmarks(host, data, opt = {}) {
   if (host.dataset.mounted) return host.__bx; host.dataset.mounted = '1';
-  if (!document.getElementById('vxb-style')) { const st = document.createElement('style'); st.id = 'vxb-style'; st.textContent = CSS + CSS_MORE + CSS_V1 + CSS_V2; document.head.appendChild(st); }
+  if (!document.getElementById('vxb-style')) { const st = document.createElement('style'); st.id = 'vxb-style'; st.textContent = CSS + CSS_MORE + CSS_V1 + CSS_V2 + CSS_V3; document.head.appendChild(st); }
   host.classList.add('vxb'); host.innerHTML = HTML;
 
 /* ================= helpers ================= */
@@ -297,213 +316,219 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const ord=n=>{const v=n%100;return n+((v>10&&v<14)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));};
 const pct=(v,d=1)=>v==null?'—':(v*100).toFixed(d)+'%';
 const f3=v=>v==null?'—':v.toFixed(3);
+const int=v=>v==null?'—':Math.round(v).toLocaleString('en-US');
 const D=(el,s)=>{el.style.transitionDelay=s+'s';return el;};
 function go(svg){requestAnimationFrame(()=>requestAnimationFrame(()=>svg.classList.add('go')));}
-function tipOn(w,el,h){const t=w.querySelector('.tip');el.addEventListener('mousemove',ev=>{const r=w.getBoundingClientRect();t.innerHTML=h;t.style.left=(ev.clientX-r.left)+'px';t.style.top=(ev.clientY-r.top)+'px';t.style.opacity=1;});el.addEventListener('mouseleave',()=>t.style.opacity=0);}
+function tipAt(w,ev,h){const t=w.querySelector('.tip'),r=w.getBoundingClientRect();t.innerHTML=h;t.style.left=(ev.clientX-r.left)+'px';t.style.top=(ev.clientY-r.top)+'px';t.style.opacity=1;}
+function tipOn(w,el,h){el.addEventListener('mousemove',ev=>tipAt(w,ev,h));el.addEventListener('mouseleave',()=>w.querySelector('.tip').style.opacity=0);}
 function markOverflow(){host.querySelectorAll('.tw').forEach(w=>w.classList.toggle('ovf',w.scrollWidth>w.clientWidth+2));}
 function fadeRows(tb){[...tb.querySelectorAll('tbody tr')].forEach((r,i)=>{r.style.opacity=0;setTimeout(()=>r.style.opacity=1,10*i);});}
+const li=a=>a.filter(Boolean).map(t=>`<li>${esc(t)}</li>`).join('');
 
 /* ================= data ================= */
-const V='valli';
-const BENCH=[['overall','Overall'],['tabarena','TabArena'],['scientific','Real scientific'],['business','Real business']];
+const V=data.ours,MS=data.ms,M=data.models,nm=id=>(M[id]||{name:id}).name;
+const BENCH=[['overall','Overall'],['tabarena','TabArena'],['scientific','Real scientific'],['business','Real business'],['synthetic','Synthetic']];
 const BL=k=>BENCH.find(b=>b[0]===k)[1];
-const TASKS=[['classification','Classification'],['regression','Regression']];
+const TASKS=[['all','Both'],['classification','Classification'],['regression','Regression']];
+const taskTxt=t=>t==='all'?'both tasks':t;
 const FIELDS=[['in_context','In-context models'],['all','All models']];
-const KIND={'in-context foundation model':'in-context','fine-tuning foundation model':'fine-tunes on each table','classical (trained per table)':'trained per table',valli:''};
-const SMALL=new Set(['scientific','business']);   // too few tables to resample: intervals are over repetitions
-const cellRows=(b,t,m,f)=>data.lb.filter(r=>r.bench===b&&r.task===t&&r.m===m&&r.field===f);
-const msOf=(b,t)=>b==='overall'?[...new Set(data.overall.map(r=>r.m))].sort((x,y)=>x-y):[...new Set(data.lb.filter(r=>r.bench===b&&(t==='both'||r.task===t)).map(r=>r.m))].sort((x,y)=>x-y);
-const LOW=m=>m<25||m===32||m===64;                // the separate low-context run (8, 16, 32, 64 rows)
-const VALLI_MAX=Math.max(...data.byM.filter(r=>r.ran).map(r=>r.m));
-const accName=t=>t==='regression'?'R²':'accuracy';
-const accF=t=>t==='regression'?f3:pct;
-const calShort=t=>t==='regression'?'QCE':'ECE';
-const nameOf=(r,b,f)=>{const k=f==='all'?KIND[r.kind]||'':'',n=(data.notes[r.model]||{})[b]||'';return `${esc(r.name)}${k&&r.model!==V?`<small>${esc(k)}</small>`:''}${n?`<small title="${esc(n)}">${esc(n)}</small>`:''}`;};
-const intervalNote=b=>b==='overall'?'95% intervals: bootstrap over tables, resampled within each benchmark (1,000 draws).':SMALL.has(b)?`95% intervals here are over repetitions: ${BL(b)} has too few tables to resample them, so the interval shows the spread over repeated draws of the labelled rows, not across datasets.`:'95% intervals: bootstrap over tables (1,000 draws).';
-const COMMON=[
-  'valli’s one-time set-up uses up to 1,000 labelled rows of each table, set aside and never scored; the other models see only the context rows.',
-  'One more in-context model, LimiX-2-1016, is still being run and will be added; places and win rates may shift.',
-];
+const fieldTxt=f=>f==='all'?'all models':'in-context models',among=f=>f==='all'?'among all models':'among the in-context models';
+const GROUP={'in-context foundation model':'in-context','gradient-based (trained per table)':'trained per table','other classical (trained per table)':'trained per table','training foundation model':'training foundation model','GP-like':'GP-like'};
+// The measures (FRONTEND.source.md, pages 2 and 3), their direction and how they are written.
+const MET={
+  auc:{pill:'ROC-AUC',name:'ROC-AUC',task:'classification',dir:'max',fmt:f3,
+    def:'ROC-AUC: area under the ROC curve of the predicted probabilities on the held-out rows; 0.5 is chance, 1 is perfect. It is the headline for classification because it is not fooled by tables where one class dominates.'},
+  accuracy:{pill:'Accuracy',name:'Accuracy',task:'classification',dir:'max',fmt:pct,pctAxis:true,
+    def:'Accuracy: share of held-out rows classified correctly.'},
+  logloss:{pill:'Log loss',name:'Log loss',task:'classification',dir:'min',fmt:f3,
+    def:'Log loss of the predicted probabilities on the held-out rows; lower is better. It is the measure behind Elo for classification.'},
+  r2:{pill:'R²',name:'R²',task:'regression',dir:'max',fmt:f3,
+    def:'R² of the point predictions on the held-out rows: 1 is perfect, 0 is no better than predicting the mean, and it can be negative.'},
+  rmse_n:{pill:'RMSE',name:'RMSE ÷ standard deviation',task:'regression',dir:'min',fmt:f3,
+    def:'RMSE of the point predictions as a fraction of the target’s standard deviation; lower is better.'},
+  crps_n:{pill:'CRPS',name:'CRPS ÷ standard deviation',task:'regression',dir:'min',fmt:f3,
+    def:'CRPS of the predicted distribution as a fraction of the target’s standard deviation; lower is better. It is the measure behind Elo for regression.'},
+  ece:{pill:'ECE',name:'Expected calibration error',task:'classification',dir:'min',fmt:f3,
+    def:'Expected calibration error of the top-class probability: how far the stated confidence is from the share of rows predicted correctly. 0 is perfect.'},
+  brier:{pill:'Brier',name:'Brier score',task:'classification',dir:'min',fmt:f3,
+    def:'Brier score: squared error of the predicted class probabilities; lower is better.'},
+  cal_err:{pill:'Quantile error',name:'Quantile calibration error',task:'regression',dir:'min',fmt:f3,
+    def:'Quantile calibration error: how far the share of true values below each predicted quantile is from that quantile’s level, averaged. 0 is perfect.'},
+  cov90:{pill:'90% coverage',name:'Coverage of the 90% interval',task:'regression',dir:'target',target:.9,fmt:pct,pctAxis:true,
+    def:'Coverage: share of true values inside the predicted 90% interval. 90% is ideal: below means the intervals are too narrow, above too wide. Sorted by the distance from 90%.'},
+};
+const MEASURES=[['auc','accuracy','logloss','r2','rmse_n','crps_n'],['ece','brier','cal_err','cov90']];
+const cellOf=(s,m,metric,field=s.field)=>data.cell(m,s.bench,s.task,field,metric);
+const better=(met,a,b)=>met.dir==='max'?b-a:met.dir==='min'?a-b:Math.abs(a-met.target)-Math.abs(b-met.target);
+
+// Notes that depend on the benchmark and task shown (README.source.md, FRONTEND.source.md "Small print").
+function scopeNotes(s,{clsShown=s.task!=='regression',accuracy=false}={}){return [
+  s.bench==='overall'&&'Overall: TabArena, real scientific and real business together; each benchmark counts one third and each table counts equally within its benchmark. The business table “shoppers” is the same source data as TabArena’s “online_shoppers_intention”, so that data counts in two benchmarks.',
+  s.bench==='synthetic'&&'Synthetic: 24 generated tables. Their generators come from the same family as those used to build valli (the exact tables were held out), so treat synthetic as a check, not a headline.',
+  s.bench==='scientific'&&clsShown&&'Real scientific has a single classification table, so its classification results rest on one table.',
+  s.bench==='business'&&clsShown&&accuracy&&'Real business: its classification tables are 84–95% one class, so plain accuracy is close to the majority rate for every model; ROC-AUC separates the models.',
+];}
+const INTERVALS='Whiskers and ranges: 95% intervals. Real scientific and real business have few tables, so their intervals are wide; a result that rests on one table has none.';
+const SETUP='valli’s one-time set-up uses up to 1,000 labelled rows of each table, set aside and never scored; the other models see only the context rows.';
+const SPLITS='Every model is scored on the same tables, the same labelled rows and the same 256 held-out rows, 30 times per table and number of rows. A table is used at every number of rows it can supply, so the largest sizes have fewer tables.';
+const SHOWN='A model is shown for a benchmark and number of rows only if it scored at least 95% of the splits; the models shown are compared on the splits they all scored.';
+// models.csv notes on how a model was run, for the models in view
+function runNotes(ids){const by={};ids.forEach(id=>{const n=(M[id]||{}).note;if(n)(by[n]??=[]).push(nm(id));});return Object.entries(by).map(([n,names])=>`${names.join(', ')}: ${n}.`);}
 
 /* ================= controls: one state per slide ================= */
-const ST=[{bench:'overall',task:'both',m:50,field:'in_context'},{bench:'overall',task:'classification',m:50,field:'in_context'},{bench:'tabarena',task:'classification',m:50,field:'in_context'}];
+// Defaults: the team's headline (32 labelled rows, the hero's), the in-context models, the headline measure of each page.
+const ST=[{bench:'overall',task:'all',field:'in_context',show:'place'},{bench:'overall',task:'classification',m:32,field:'in_context',measure:'auc'},{bench:'overall',task:'classification',m:32,field:'in_context',measure:'ece'}];
 const slides=[...host.querySelectorAll('.bx-slide')],bars=[...host.querySelectorAll('.bx-ctrls')];
 const $=(p,k)=>slides[p].querySelector(`[data-r="${k}"]`);
-function options(p){const s=ST[p];
-  return {bench:BENCH.filter(([k])=>p<2||k!=='overall'),
-    task:(p===0&&s.bench==='overall'?[['both','Both']]:[]).concat(TASKS),
-    m:msOf(s.bench,s.task).map(m=>[m,m.toLocaleString()]),
-    field:FIELDS};}
-function normalize(p){const s=ST[p];
-  if(s.task==='both'&&!(p===0&&s.bench==='overall'))s.task='classification';
-  const ms=msOf(s.bench,s.task);
-  if(!ms.includes(s.m))s.m=ms.includes(50)?50:ms.reduce((a,b)=>Math.abs(Math.log(b/s.m))<Math.abs(Math.log(a/s.m))?b:a);}
+const msOf=s=>MS.filter(m=>cellOf(s,m,'avg_rank','in_context'));
+const measuresOf=(p,s)=>MEASURES[p-1].filter(k=>s.task==='all'||MET[k].task===s.task);
+function options(p){const s=ST[p],o={bench:BENCH,task:TASKS,field:FIELDS};
+  if(p===0)o.show=[['place','Place'],['elo','Elo']];
+  else{o.m=msOf(s).map(m=>[m,m.toLocaleString()]);o.measure=measuresOf(p,s).map(k=>[k,MET[k].pill]);}
+  return o;}
+function normalize(p){const s=ST[p];if(!p)return;
+  const ms=msOf(s);if(!ms.includes(s.m))s.m=ms.reduce((a,b)=>Math.abs(Math.log(b/s.m))<Math.abs(Math.log(a/s.m))?b:a);
+  const me=measuresOf(p,s);if(!me.includes(s.measure))s.measure=me[0];}
 function renderBar(p){const o=options(p),s=ST[p];
   bars[p].querySelectorAll('.seg').forEach(seg=>{const k=seg.dataset.k,box=seg.querySelector('.pills');box.innerHTML='';
     o[k].forEach(([v,l])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.setAttribute('aria-pressed',v===s[k]?'true':'false');
       b.onclick=()=>{if(s[k]===v)return;s[k]=v;normalize(p);renderBar(p);draw(p,true);};box.appendChild(b);});});}
 
-/* ================= leaderboard ================= */
-let lbSort='place';
+/* ================= leaderboard: models × numbers of labelled rows ================= */
+let lbSort=32;
 function kpis(p,items){$(p,'kpis').innerHTML=items.map(([b,s,cls])=>`<div class="${cls||''}"><b>${b}</b><span>${s}</span></div>`).join('');}
-function drawLeaderboard(anim){const s=ST[0],tb=$(0,'lb'),notes=[];let h='',rows,valli,cols;
-  const fieldTxt=s.field==='all'?'all models':'in-context models';
-  if(s.bench==='overall'){
-    if(s.task==='both'){
-      rows=data.overall.filter(r=>r.m===s.m&&r.field===s.field).map(r=>({...r,ranked:true,winV:r.win.v}));
-      cols=[['win','Win rate',r=>r.win.v,'max'],['mr','Mean rank',r=>r.meanRank,'min'],['ca','Clf. accuracy',r=>r.clfAcc,'max',pct],['cc','Clf. ECE',r=>r.clfCal,'min',f3],['ra','Reg. R²',r=>r.regAcc,'max',f3],['rc','Reg. QCE',r=>r.regCal,'min',f3],['cv','Reg. 90% coverage',r=>r.regCov90==null?null:-Math.abs(r.regCov90-.9),'max',null,r=>pct(r.regCov90)]];
-      notes.push('All three benchmarks together: each counts one third, datasets count equally within a benchmark, classification and regression tables are pooled.',
-        'The field: models with at least 95% of the tasks in all six benchmark × task cells, plus valli; models that only classify are absent.',
-        'Accuracy and R² as in the benchmark tables; ECE: expected calibration error (classification); QCE: quantile calibration error (regression); 90% coverage: share of true values inside the predicted 90% interval (90% is ideal).');
-    }else{
-      rows=data.overallTask.filter(r=>r.m===s.m&&r.field===s.field&&r.task===s.task).map(r=>({...r,ranked:true}));
-      cols=[['win','Win rate',r=>r.win.v,'max'],['acc',s.task==='regression'?'R²':'Accuracy',r=>r.acc.v,'max',accF(s.task)],['cal',calShort(s.task),r=>r.cal.v,'min',f3]];
-      notes.push(`All three benchmarks together, ${s.task} tables only: each benchmark counts one third, datasets count equally within it. The field: models with at least 95% of the tasks in all three ${s.task} cells, plus valli.`);
-    }
-    $(0,'ctx').textContent=`Overall · ${s.task==='both'?'both tasks':s.task} · ${s.m} labelled rows`;
-    $(0,'ctx2').textContent=`${rows.length} ${fieldTxt}`;
-    notes.push(intervalNote('overall'));
-  }else{
-    rows=cellRows(s.bench,s.task,s.m,s.field);
-    cols=[['win','Win rate',r=>r.win.v,'max'],['acc',s.task==='regression'?'R²':'Accuracy',r=>r.acc.v,'max',accF(s.task)],['cal',calShort(s.task),r=>r.cal.v,'min',f3]];
-    if(s.task==='regression')cols.push(['cv','90% coverage',r=>r.cov90==null?null:-Math.abs(r.cov90-.9),'max',null,r=>pct(r.cov90)]);
-    cols.push(['mr','Mean rank',r=>r.meanRank,'min',v=>v==null?'—':v.toFixed(2)]);
-    const any=rows[0];
-    $(0,'ctx').textContent=`${BL(s.bench)} · ${s.task} · ${s.m.toLocaleString()} labelled rows`;
-    $(0,'ctx2').textContent=any?`${any.fieldSize} ranked ${fieldTxt} · ${any.fieldTables} tables · ${any.fieldTasks.toLocaleString()} tasks`:'';
-    notes.push(`Win rate: per task, the share of head-to-head comparisons won against the other models shown (ties count one half), by ${s.task==='regression'?'CRPS divided by the target’s standard deviation':'log loss'}, averaged over the tasks every ranked model completed. Place: 1 + the number of models with a lower mean rank; mean rank orders the models the same way.`,
-      `${s.task==='regression'?'R²: of the point predictions on the held-out rows. QCE: mean distance between the share of true values below each predicted quantile and that quantile’s level. 90% coverage: share of true values inside the predicted 90% interval; 90% is ideal.':'Accuracy: share of held-out rows whose most probable class is right. ECE: expected calibration error of the top-class probability (15 bins per task, averaged).'}`,
-      intervalNote(s.bench));
-    if(LOW(s.m))notes.push(`${s.m} labelled rows comes from a separate low-context run with 13 other models only.`);
-    const unr=rows.filter(r=>!r.ranked).length;
-    if(unr)notes.push(`${unr} model${unr>1?'s':''} completed fewer than 95% of the tasks (greyed, last): ${unr>1?'their':'its'} means cover only the tasks ${unr>1?'they':'it'} completed and do not compare.`);
-  }
-  valli=rows.find(r=>r.model===V);
-  // sort: place by default, or a clicked column (best first); unranked rows always last
-  const col=cols.find(c=>c[0]===lbSort),key=r=>{if(!col)return r.place??Infinity;const v=col[2](r);return v==null?Infinity:col[3]==='max'?-v:v;};
-  const ranked=rows.filter(r=>r.ranked).sort((a,b)=>key(a)-key(b)||(a.place??0)-(b.place??0)),unranked=rows.filter(r=>!r.ranked);
-  const best=cols.map(c=>{const vs=ranked.map(c[2]).filter(v=>v!=null);return vs.length?(c[3]==='max'?Math.max(...vs):Math.min(...vs)):null;});
-  const fmt=(c,r)=>{if(c[5])return c[5](r);const v=c[2](r);if(c[0]==='win')return pct(v);return c[4]?c[4](v):(v==null?'—':v.toFixed(2));};
-  h=`<thead><tr><th class="l" data-s="place">Place</th><th class="l">Model</th>${cols.map(c=>`<th data-s="${c[0]}"${lbSort===c[0]?' class="sorted"':''}>${c[1]}</th>`).join('')}</tr></thead><tbody>`;
-  const line=r=>`<tr class="${r.model===V?'ours':''}${r.ranked?'':' unr'}"><td class="rk">${r.ranked&&r.place!=null?r.place:'—'}</td><td class="nm l">${nameOf(r,s.bench,s.field)}</td>`+
-    cols.map((c,j)=>{const v=c[2](r),t=fmt(c,r),b=r.ranked&&v!=null&&v===best[j];const ci=c[0]==='win'&&r.win&&r.win.lo!=null?`<span class="ci">${(r.win.lo*100).toFixed(1)}–${(r.win.hi*100).toFixed(1)}</span>`:'';return `<td>${b?`<span class="best">${t}</span>`:t}${ci}</td>`;}).join('')+'</tr>';
-  ranked.forEach(r=>h+=line(r));
-  if(!valli&&s.bench!=='overall')h+=`<tr class="ours sep"><td class="rk">—</td><td class="nm l">valli</td><td class="nr" colspan="${cols.length}">not run: valli was run up to ${VALLI_MAX} labelled rows</td></tr>`;
-  if(unranked.length){h+=`<tr class="sep"><td colspan="${cols.length+2}">Completed fewer than 95% of the tasks: means over the tasks they completed, not comparable</td></tr>`;unranked.forEach(r=>h+=line(r));}
+function drawLeaderboard(anim){const s=ST[0],tb=$(0,'lb'),elo=s.show==='elo';
+  const cols=MS.map(m=>{const ar=cellOf(s,m,'avg_rank'),el=cellOf(s,m,'elo');return ar&&{m,n:ar.fieldSize,tables:ar.nTables,pl:data.place(ar),elo:new Map((el?el.rows:[]).map(r=>[r.model,r]))};}).filter(Boolean);
+  if(!cols.length){tb.innerHTML='';$(0,'ctx').textContent='No results for this choice';$(0,'ctx2').textContent='';kpis(0,[]);$(0,'notes').innerHTML='';return;}
+  if(!cols.some(c=>c.m===lbSort))lbSort=(cols.find(c=>c.m===32)||cols[0]).m;
+  const sc=cols.find(c=>c.m===lbSort),ids=[...new Set(cols.flatMap(c=>[...c.pl.keys()]))];
+  const val=(c,id)=>elo?(c.elo.get(id)||{}).v??null:c.pl.get(id)??null;
+  // sort by the chosen column, best first (place ascending, or Elo descending); models without a result there last
+  const key=id=>{const v=val(sc,id);return v==null?Infinity:elo?-v:v;};
+  ids.sort((a,b)=>key(a)-key(b)||nm(a).localeCompare(nm(b)));
+  const best=cols.map(c=>{const vs=ids.map(id=>val(c,id)).filter(v=>v!=null);return vs.length?(elo?Math.max(...vs):Math.min(...vs)):null;});
+  const anchor=s.field==='all'?'random forest = 1,000':'1,000 = the in-context models’ average';
+  let h=`<thead><tr><th class="grp"></th><th class="grp" colspan="${cols.length}">Labelled rows</th></tr><tr><th class="l">Model</th>`+
+    cols.map(c=>`<th class="c${c.m===lbSort?' sorted':''}" data-m="${c.m}" title="Sort by ${c.m.toLocaleString()} labelled rows"><b>${c.m.toLocaleString()}</b><small>${c.tables} tables</small></th>`).join('')+'</tr></thead><tbody>';
+  ids.forEach(id=>{const g=s.field==='all'&&id!==V?GROUP[(M[id]||{}).group]||'':'';
+    h+=`<tr class="${id===V?'ours':''}"><td class="nm l"${(M[id]||{}).note?` title="${esc(M[id].note)}"`:''}>${esc(nm(id))}${g?`<small>${esc(g)}</small>`:''}</td>`+
+      cols.map((c,j)=>{const v=val(c,id),cls=`c${c.m===lbSort?' sc':''}`;if(v==null)return `<td class="${cls} na">–</td>`;
+        const t=elo?int(v):v;return `<td class="${cls}" data-id="${esc(id)}" data-m="${c.m}">${v===best[j]?`<span class="best">${t}</span>`:t}</td>`;}).join('')+'</tr>';});
   tb.innerHTML=h+'</tbody>';
-  tb.querySelectorAll('th[data-s]').forEach(t=>t.onclick=()=>{lbSort=t.dataset.s;drawLeaderboard(true);});
-  // headline numbers for this choice
-  const others=ranked.filter(r=>r.model!==V).sort((a,b)=>(a.place??0)-(b.place??0)),next=others[0];
-  const n=s.bench==='overall'?rows.length:(rows[0]||{}).fieldSize;
-  if(valli&&valli.place!=null){
-    kpis(0,[[`${ord(valli.place)} of ${n}`,`valli’s place among the ${fieldTxt}`],
-      [pct(valli.win.v),`valli’s win rate${valli.win.lo!=null?` (95% interval ${pct(valli.win.lo)} to ${pct(valli.win.hi)})`:''}`],
-      next?[pct(next.win.v),`${esc(next.name)}, the best other model (${ord(next.place)})`]:null].filter(Boolean));
-  }else kpis(0,[['not run',`valli was run up to ${VALLI_MAX} labelled rows`,'nr'],next?[pct(next.win.v),`${esc(next.name)}’s win rate, first here`]:null].filter(Boolean));
-  $(0,'notes').innerHTML=notes.concat(COMMON).map(t=>`<li>${esc(t)}</li>`).join('');
-  drawByM(anim);markOverflow();if(anim)fadeRows(tb);}
+  tb.querySelectorAll('th[data-m]').forEach(t=>t.onclick=()=>{lbSort=+t.dataset.m;drawLeaderboard(true);});
+  // hover over a cell: its place, and its Elo with the 95% interval (FRONTEND.source.md)
+  const w=$(0,'w'),tip=w.querySelector('.tip');
+  tb.onmousemove=ev=>{const td=ev.target.closest('td[data-id]');if(!td){tip.style.opacity=0;return;}
+    const c=cols.find(x=>x.m===+td.dataset.m),id=td.dataset.id,e=c.elo.get(id);
+    tipAt(w,ev,`<b>${esc(nm(id))}</b> · ${c.m.toLocaleString()} labelled rows<br>place ${c.pl.get(id)} of ${c.n}<br>Elo ${e?`${int(e.v)}${e.lo!=null?` (95%: ${int(e.lo)} to ${int(e.hi)})`:''}`:'—'}`);};
+  tb.onmouseleave=()=>tip.style.opacity=0;
+  $(0,'ctx').textContent=`${BL(s.bench)} · ${taskTxt(s.task)} · ${elo?`Elo (${anchor})`:'place by average rank'}`;
+  $(0,'ctx2').textContent=`${sc.n} ${fieldTxt(s.field)} at ${lbSort.toLocaleString()} rows`;
+  // headline numbers at the sorted column
+  const vp=sc.pl.get(V),ve=sc.elo.get(V),first=ids.filter(id=>id!==V).sort((a,b)=>(sc.pl.get(a)??Infinity)-(sc.pl.get(b)??Infinity))[0],fe=first&&sc.elo.get(first);
+  kpis(0,[vp!=null?[`${ord(vp)} of ${sc.n}`,`valli’s place ${among(s.field)} at ${lbSort.toLocaleString()} labelled rows`]:['not run',`valli has no result at ${lbSort.toLocaleString()} rows here`,'nr'],
+    ve&&[int(ve.v),`valli’s Elo${ve.lo!=null?` (95% interval ${int(ve.lo)} to ${int(ve.hi)})`:''}; ${anchor}`],
+    first&&[fe?int(fe.v):'—',`${esc(nm(first))}’s Elo, the best other model (${ord(sc.pl.get(first))})`]].filter(Boolean));
+  $(0,'notes').innerHTML=li([
+    'Place: on every held-out split each model is ranked among the models shown (1 = best); the ranks are averaged, and the models are numbered by that average (tied averages share a place). Click a column to sort by it.',
+    `Elo: one rating per model from every head-to-head comparison on the same held-out rows (lower log loss or CRPS wins); ${anchor}. A 100-point gap means the higher model wins about 64% of the comparisons. Hover over a cell for its Elo and 95% interval.`,
+    '–: no result at that number of rows: the model scored fewer than 95% of the splits there (for example a model that cannot run on so few rows). The models shown are compared on the splits they all scored.',
+    ...scopeNotes(s),
+    s.field==='all'&&'Rankings and Elo are computed within the models shown, so a model can have a different place among all models than among the in-context models.',
+    s.field==='all'&&runNotes(ids).join(' '),
+    SPLITS,
+    'Elo values are not comparable with the public TabArena leaderboard, which gives each model the whole training fold, scores binary tasks by ROC-AUC and regression by RMSE, and compares a different set of models. Only orderings can be compared.',
+    SETUP,
+  ]);
+  markOverflow();if(anim)fadeRows(tb);}
 
-// valli at every number of labelled rows, for the chosen benchmark, task and field
-function drawByM(anim){const s=ST[0],card=$(0,'bymCard');
-  if(s.bench==='overall'){card.hidden=true;return;}card.hidden=false;
-  const rows=data.byM.filter(r=>r.bench===s.bench&&r.task===s.task&&r.field===s.field).sort((a,b)=>a.m-b.m),tb=$(0,'bym');
-  $(0,'bymCtx').textContent=`valli at every number of labelled rows: ${BL(s.bench)}, ${s.task}, ${s.field==='all'?'all models':'in-context models'}`;
-  let h=`<thead><tr><th class="l">Labelled rows</th><th class="l">valli’s place</th><th>Win rate</th><th>${s.task==='regression'?'R²':'Accuracy'}</th><th>${calShort(s.task)}</th><th class="l">Best other model</th><th>Its place</th><th>Its win rate</th></tr></thead><tbody>`;
-  rows.forEach(r=>{const a=accF(s.task);
-    h+=`<tr class="${r.m===s.m?'cur':''}"><td class="nm l">${r.m.toLocaleString()}</td>`+(r.ran
-      ?`<td class="l" style="color:${GR}">${ord(r.place)} of ${r.fieldSize}</td><td>${pct(r.win)}</td><td>${a(r.acc)}</td><td>${f3(r.cal)}</td>`
-      :`<td class="l nr" colspan="4">not run</td>`)+
-      `<td class="l">${esc(r.best.name)}</td><td>${r.best.place==null?'—':r.best.place}</td><td>${pct(r.best.win)}</td></tr>`;});
-  tb.innerHTML=h+'</tbody>';
-  $(0,'bymNotes').innerHTML=[`Each row is its own field: the models that completed at least 95% of that setting’s tasks. 8, 16, 32 and 64 rows come from a separate low-context run with 13 other models only.`,`valli was run up to ${VALLI_MAX} labelled rows; “not run” above that. The current choice is highlighted.`].map(t=>`<li>${esc(t)}</li>`).join('');
-  if(anim)fadeRows(tb);}
-
-/* ================= horizontal bars (accuracy, calibration error) ================= */
-// items: [{name, ours, v, lo, hi, tip}] in display order. Bars start at zero; whiskers are the 95% interval.
-function hbars(p,items,{fmt,lowerBetter,axis}){const w=$(p,'w'),svg=$(p,'svg');svg.innerHTML='';svg.classList.remove('go');
-  const cw=w.clientWidth||1000,nar=cw<600,W=Math.round(cw),RH=nar?21:24,LW=nar?118:200,VW=nar?44:62;
+/* ================= horizontal bars (accuracy, calibration) ================= */
+// items: [{name, ours, v, lo, hi, tip}] in display order. Bars start at zero; whiskers are the 95% interval;
+// `target` draws a dashed line at the ideal value.
+function hbars(p,items,met){const w=$(p,'w'),svg=$(p,'svg');svg.innerHTML='';svg.classList.remove('go');
+  const cw=w.clientWidth||1000,nar=cw<600,W=Math.round(cw),RH=nar?21:24,LW=nar?118:200,VW=nar?50:66;
   const X0=LW,X1=W-VW,Y0=26,H=Y0+items.length*RH+30;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  const vals=items.flatMap(i=>[i.v,i.lo,i.hi]).filter(v=>v!=null);
+  const vals=items.flatMap(i=>[i.v,i.lo,i.hi]).filter(v=>v!=null).concat(met.target!=null?[met.target]:[]);
   let lo=Math.min(0,...vals),hi=Math.max(0,...vals);const span=hi-lo||1;
-  const step=[.01,.02,.05,.1,.2,.25,.5,1].find(s=>span/s<=(nar?4:7))||1;lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
+  const step=[.01,.02,.05,.1,.2,.25,.5,1,2,5].find(s=>span/s<=(nar?4:7))||10;lo=Math.floor(lo/step+1e-9)*step;hi=Math.ceil(hi/step-1e-9)*step;
+  const dec=Math.max(0,-Math.floor(Math.log10(step)+1e-9)),axis=met.pctAxis?(v=>Math.round(v*100)+'%'):(v=>v.toFixed(dec));
   const xs=v=>X0+(v-lo)/(hi-lo)*(X1-X0),z=xs(0);
-  for(let v=lo;v<=hi+1e-9;v+=step){const x=xs(v);S('line',{x1:x,y1:Y0-6,x2:x,y2:H-24,stroke:Math.abs(v)<1e-9?INK:RULE,'stroke-width':Math.abs(v)<1e-9?1.1:.8},svg);
+  for(let k=0,v=lo;v<=hi+1e-9;v=lo+(++k)*step){const x=xs(v),zero=Math.abs(v)<1e-9;S('line',{x1:x,y1:Y0-6,x2:x,y2:H-24,stroke:zero?INK:RULE,'stroke-width':zero?1.1:.8},svg);
     T(svg,x,H-8,axis(v),{'text-anchor':'middle','font-size':nar?10:11});}
-  T(svg,X0,12,lowerBetter?'← lower is better':'higher is better →',{'font-family':SANS,'font-size':nar?10:11,'font-weight':600,'letter-spacing':.6,fill:INK,'text-anchor':lowerBetter?'start':'start'});
+  if(met.target!=null){const x=xs(met.target);S('line',{x1:x,y1:Y0-6,x2:x,y2:H-24,stroke:INK,'stroke-width':1,'stroke-dasharray':'4 3'},svg);}
+  T(svg,X0,12,met.dir==='min'?'← lower is better':met.dir==='max'?'higher is better →':`closest to ${pct(met.target,0)} is best (dashed)`,{'font-family':SANS,'font-size':nar?10:11,'font-weight':600,'letter-spacing':.6,fill:INK});
   items.forEach((it,k)=>{const y=Y0+k*RH,cy=y+RH/2,col=it.ours?GR:GREY;
-    const nm=T(svg,X0-10,cy+4,it.name,{'font-family':SANS,'font-size':nar?12:13.5,'font-weight':it.ours?700:400,fill:it.ours?GR:INK,'text-anchor':'end'});
-    for(let n=it.name.length;nm.getComputedTextLength()>X0-14&&n>4;)nm.textContent=it.name.slice(0,--n)+'…';   // the full name is in the tooltip
-    if(it.v==null){T(svg,z+6,cy+4,'not run',{'font-family':SANS,'font-size':12.5,fill:MID});return;}
+    const nmEl=T(svg,X0-10,cy+4,it.name,{'font-family':SANS,'font-size':nar?12:13.5,'font-weight':it.ours?700:400,fill:it.ours?GR:INK,'text-anchor':'end'});
+    for(let n=it.name.length;nmEl.getComputedTextLength()>X0-14&&n>4;)nmEl.textContent=it.name.slice(0,--n)+'…';   // the full name is in the tooltip
     const x=xs(it.v),neg=it.v<0;
     D(S('rect',{x:Math.min(x,z),y:y+RH*.2,width:Math.max(1,Math.abs(x-z)),height:RH*.6,fill:col,class:'grow'+(neg?' neg':'')},svg),.05+k*.018);
-    if(it.lo!=null&&it.hi!=null){const g=D(S('g',{class:'fade',stroke:INK,'stroke-width':1.1,opacity:.75},svg),.5+k*.018);
+    if(it.lo!=null&&it.hi!=null&&it.hi>it.lo){const g=D(S('g',{class:'fade',stroke:INK,'stroke-width':1.1,opacity:.75},svg),.5+k*.018);
       S('line',{x1:xs(it.lo),y1:cy,x2:xs(it.hi),y2:cy},g);S('line',{x1:xs(it.lo),y1:cy-4,x2:xs(it.lo),y2:cy+4},g);S('line',{x1:xs(it.hi),y1:cy-4,x2:xs(it.hi),y2:cy+4},g);}
-    D(T(svg,Math.max(x,it.hi!=null?xs(it.hi):x,z)+6,cy+4,fmt(it.v),{'font-size':nar?10.5:11.5,fill:it.ours?GR:MID,'font-weight':it.ours?600:400,class:'fade'}),.5+k*.018);
+    D(T(svg,Math.max(x,it.hi!=null?xs(it.hi):x,z)+6,cy+4,met.fmt(it.v),{'font-size':nar?10.5:11.5,fill:it.ours?GR:MID,'font-weight':it.ours?600:400,class:'fade'}),.5+k*.018);
     const hz=S('rect',{x:0,y,width:W,height:RH,fill:'transparent'},svg);tipOn(w,hz,it.tip);});
   return svg;}
 function barKey(p){$(p,'key').innerHTML=`<span><i class="swatch" style="background:${GR}"></i>valli</span><span><i class="swatch" style="background:${GREY}"></i>other models</span><span><svg width="28" height="10"><line x1="2" y1="5" x2="26" y2="5" stroke="${INK}" stroke-width="1.2"/><line x1="2" y1="1" x2="2" y2="9" stroke="${INK}"/><line x1="26" y1="1" x2="26" y2="9" stroke="${INK}"/></svg>95% interval</span>`;}
-// rows of one choice for a chart: [{model,name,kind,place,ranked,acc,cal,cov90}] (overall: per task)
-function chartRows(s){return s.bench==='overall'?data.overallTask.filter(r=>r.m===s.m&&r.field===s.field&&r.task===s.task).map(r=>({...r,ranked:true})):cellRows(s.bench,s.task,s.m,s.field);}
-function chartCtx(p,s,rows,what){const n=rows.filter(r=>r.ranked).length;
-  $(p,'ctx').textContent=`${what} · ${s.bench==='overall'?'Overall':BL(s.bench)} · ${s.task} · ${s.m.toLocaleString()} labelled rows`;
-  $(p,'ctx2').textContent=`${n} ${s.field==='all'?'models':'in-context models'}`;}
-function chartNotes(p,s,rows,extra){const notes=[...extra,intervalNote(s.bench)],unr=rows.filter(r=>!r.ranked).length;
-  if(!rows.some(r=>r.model===V))notes.unshift(`valli was run up to ${VALLI_MAX} labelled rows; it is not in this setting.`);
-  if(unr)notes.push(`${unr} model${unr>1?'s':''} that completed fewer than 95% of the tasks ${unr>1?'are':'is'} left out.`);
-  if(s.bench!=='overall'&&LOW(s.m))notes.push(`${s.m} labelled rows comes from a separate low-context run with 13 other models only.`);
-  $(p,'notes').innerHTML=notes.map(t=>`<li>${esc(t)}</li>`).join('');}
 
-function drawAccuracy(anim){const s=ST[1],rows=chartRows(s),a=accF(s.task);
-  chartCtx(1,s,rows,s.task==='regression'?'R²':'Accuracy');
-  const items=rows.filter(r=>r.ranked&&r.acc.v!=null).sort((x,y)=>y.acc.v-x.acc.v).map(r=>({name:r.name,ours:r.model===V,v:r.acc.v,lo:r.acc.lo,hi:r.acc.hi,
-    tip:`<b>${esc(r.name)}</b><br>${accName(s.task)} ${a(r.acc.v)}${r.acc.lo!=null?` (95%: ${a(r.acc.lo)} to ${a(r.acc.hi)})`:''}<br>place ${r.place} by win rate`}));
-  const svg=hbars(1,items,{fmt:a,lowerBetter:false,axis:s.task==='regression'?(v=>v.toFixed(Math.abs(v)<1&&v!==0?2:0)):(v=>Math.round(v*100)+'%')});
-  barKey(1);chartNotes(1,s,rows,[s.task==='regression'?'R² of the point predictions on the held-out rows; 1 is perfect, 0 is no better than predicting the mean, and it can be negative.':'Share of held-out rows whose most probable class is right.','Sorted best first. Places come from the win rate (Leaderboard), which compares models task by task; accuracy is a mean over tasks.']);
+// one measure at one choice, as bars (accuracy and calibration slides)
+function drawBars(p,anim,extra){const s=ST[p],met=MET[s.measure],cell=cellOf(s,s.m,s.measure),ar=cellOf(s,s.m,'avg_rank'),pl=data.place(ar);
+  $(p,'ctx').textContent=`${met.name} · ${BL(s.bench)} · ${taskTxt(s.task)} · ${s.m.toLocaleString()} labelled rows`;
+  $(p,'ctx2').textContent=cell?`${cell.rows.length} ${fieldTxt(s.field)} · ${cell.nTables} ${met.task} tables`:'';
+  const rows=cell?[...cell.rows].sort((a,b)=>better(met,a.v,b.v)||nm(a.model).localeCompare(nm(b.model))):[];
+  const items=rows.map(r=>({name:nm(r.model),ours:r.model===V,v:r.v,lo:r.lo,hi:r.hi,
+    tip:`<b>${esc(nm(r.model))}</b><br>${esc(met.name)} ${met.fmt(r.v)}${r.lo!=null&&r.hi>r.lo?` (95%: ${met.fmt(r.lo)} to ${met.fmt(r.hi)})`:''}${pl.has(r.model)?`<br>place ${pl.get(r.model)} of ${ar.fieldSize} by average rank`:''}`}));
+  const svg=hbars(p,items,met);barKey(p);
+  $(p,'notes').innerHTML=li([met.def,
+    met.dir!=='target'&&'Sorted best first.',
+    !rows.some(r=>r.model===V)&&'valli has no result in this choice.',
+    ...extra,
+    ...scopeNotes(s,{clsShown:met.task==='classification',accuracy:p===1}),
+    s.task==='all'&&`Both tasks: ${met.name} is a ${met.task} measure, so it covers the ${met.task} tables only.`,
+    INTERVALS,SHOWN,
+    s.field==='all'&&runNotes(rows.map(r=>r.model)).join(' ')]);
   if(anim)go(svg);else svg.classList.add('go');}
+
+function drawAccuracy(anim){drawBars(1,anim,[]);}
 
 /* ================= calibration ================= */
 let CAL=null,calLoading=false;
-function drawCalibration(anim){const s=ST[2],rows=chartRows(s);
-  chartCtx(2,s,rows,s.task==='regression'?'Quantile calibration error':'Expected calibration error');
-  const items=rows.filter(r=>r.ranked&&r.cal.v!=null).sort((x,y)=>x.cal.v-y.cal.v).map(r=>({name:r.name,ours:r.model===V,v:r.cal.v,lo:r.cal.lo,hi:r.cal.hi,
-    tip:`<b>${esc(r.name)}</b><br>${calShort(s.task)} ${f3(r.cal.v)}${r.cal.lo!=null?` (95%: ${f3(r.cal.lo)} to ${f3(r.cal.hi)})`:''}${s.task==='regression'&&r.cov90!=null?`<br>90% interval covers ${pct(r.cov90)} of true values`:''}<br>place ${r.place} by win rate`}));
-  const svg=hbars(2,items,{fmt:f3,lowerBetter:true,axis:v=>v.toFixed(2)});
-  barKey(2);chartNotes(2,s,rows,[s.task==='regression'?'Quantile calibration error: for p = 0.05, 0.10, …, 0.95, the distance between the share of true values below the predicted p-quantile and p, averaged; per task, then over tasks. 0 is perfect.':'Expected calibration error of the top-class probability: 15 equal-width bins per task, then averaged over tasks. 0 is perfect.','Sorted best (lowest) first.']);
-  if(anim)go(svg);else svg.classList.add('go');
-  drawDiagrams(anim);}
+function drawCalibration(anim){drawBars(2,anim,[]);drawDiagrams(anim);}
 
-// valli next to the best in-context models of this setting (by place), as small multiples
-function drawDiagrams(anim){const s=ST[2],host2=$(2,'diag'),cls=s.task==='classification';
+// valli next to the best-placed in-context models of this choice, as small multiples: reliability curves for a
+// classification measure, quantile calibration curves for a regression one
+function drawDiagrams(anim){const s=ST[2],cls=MET[s.measure].task==='classification',host2=$(2,'diag');
   if(!CAL){host2.innerHTML='<div class="loading" style="grid-column:1/-1">Loading the calibration curves…</div>';
-    if(!calLoading){calLoading=true;data.calibration().then(c=>{CAL=c;if(alive)drawDiagrams(true);}).catch(e=>{console.error(e);host2.innerHTML='<div class="loading" style="grid-column:1/-1">The calibration curves could not be loaded.</div>';});}
+    if(!calLoading){calLoading=true;data.calibration().then(c=>{CAL=c;if(alive&&page===2)drawDiagrams(true);}).catch(e=>{console.error(e);host2.innerHTML='<div class="loading" style="grid-column:1/-1">The calibration curves could not be loaded.</div>';});}
     return;}
-  const ic=cellRows(s.bench,s.task,s.m,'in_context').filter(r=>r.ranked).sort((a,b)=>a.place-b.place),hasV=ic.some(r=>r.model===V);
-  const pick=(hasV?ic.filter(r=>r.model===V):[]).concat(ic.filter(r=>r.model!==V).slice(0,hasV?5:6));
-  $(2,'dctx').textContent=`${cls?'Reliability diagrams':'Quantile calibration'} · ${BL(s.bench)} · ${s.m.toLocaleString()} labelled rows: ${hasV?'valli and the five':'the six'} best-placed in-context models`;
-  host2.innerHTML='';const w=$(2,'dw');let tasks=0,pooled=0;
-  pick.forEach((r,k)=>{const ours=r.model===V,col=ours?GR:INK,cell=document.createElement('div');host2.appendChild(cell);
-    const pts=cls?CAL.rel.filter(b=>b.bench===s.bench&&b.m===s.m&&b.model===r.model).sort((a,b)=>a.lo-b.lo)
-                 :CAL.qc.filter(q=>q.bench===s.bench&&q.m===s.m&&q.model===r.model).sort((a,b)=>a.level-b.level);
-    const score=pts.length?(cls?pts[0].ece:pts[0].qce):null;if(pts.length){tasks=pts[0].tasks;pooled=pts[0].pooled;}
-    cell.innerHTML=`<div class="qh${ours?' ours':''}">${esc(r.name)}<span>${score==null?'no curve':`pooled ${cls?'ECE':'error'} ${f3(score)}`}</span></div>`;
+  const ct=cls?'classification':'regression',ar=data.cell(s.m,s.bench,ct,'in_context','avg_rank'),pl=data.place(ar);
+  const sc=data.cell(s.m,s.bench,ct,'in_context',cls?'ece':'cal_err'),scoreOf=id=>((sc?sc.rows:[]).find(r=>r.model===id)||{}).v;
+  const ic=[...pl.keys()].sort((a,b)=>pl.get(a)-pl.get(b)),hasV=ic.includes(V);
+  const pick=(hasV?[V]:[]).concat(ic.filter(id=>id!==V).slice(0,hasV?5:6));
+  $(2,'dctx').textContent=`${cls?'Reliability curves':'Quantile calibration'} · ${BL(s.bench)} · ${s.m.toLocaleString()} labelled rows: ${hasV?'valli and the five':'the six'} best-placed in-context models (${ct})`;
+  host2.innerHTML='';const w=$(2,'dw');
+  pick.forEach((id,k)=>{const ours=id===V,col=ours?GR:INK,cell=document.createElement('div');host2.appendChild(cell);
+    const score=scoreOf(id);
+    cell.innerHTML=`<div class="qh${ours?' ours':''}">${esc(nm(id))}<span>${score==null?'':`${cls?'ECE':'quantile error'} ${f3(score)}`}</span></div>`;
     const svg=S('svg',{viewBox:'0 0 260 262'},cell),x0=42,y0=12,Sz=200,px=v=>x0+v*Sz,py=v=>y0+Sz-v*Sz;
     [0,.25,.5,.75,1].forEach(v=>{S('line',{x1:px(v),y1:y0,x2:px(v),y2:y0+Sz,stroke:RULE,'stroke-width':v%.5?0.5:1},svg);S('line',{x1:x0,y1:py(v),x2:x0+Sz,y2:py(v),stroke:RULE,'stroke-width':v%.5?0.5:1},svg);
       if(v%.5===0){T(svg,px(v),y0+Sz+15,`${v*100}%`,{'text-anchor':'middle','font-size':9});T(svg,x0-6,py(v)+3.5,`${v*100}%`,{'text-anchor':'end','font-size':9});}});
     T(svg,x0+Sz/2,y0+Sz+34,cls?'CONFIDENCE':'QUANTILE LEVEL',{'text-anchor':'middle','font-size':8,'letter-spacing':1,fill:INK});
     T(svg,0,0,cls?'ACCURACY':'SHARE BELOW',{'text-anchor':'middle','font-size':8,'letter-spacing':1,fill:INK,transform:`translate(11 ${y0+Sz/2}) rotate(-90)`});
     S('line',{x1:px(0),y1:py(0),x2:px(1),y2:py(1),stroke:INK,'stroke-width':1,'stroke-dasharray':'3 3'},svg);
-    // classification: bins with fewer than 20 rows are hidden (a row or two gives spikes to 0 or 1 that mean nothing)
-    const use=cls?pts.filter(b=>b.rows>=20&&b.x!=null&&b.y!=null).map(b=>({x:b.x,y:b.y,tip:`<b>${esc(r.name)}</b><br>confidence ${pct(b.lo,0)}–${pct(b.hi,0)}: ${b.rows.toLocaleString()} rows<br>mean confidence ${pct(b.x)}, accuracy ${pct(b.y)}`}))
-                 :pts.filter(q=>q.y!=null).map(q=>({x:q.level,y:q.y,tip:`<b>${esc(r.name)}</b><br>${pct(q.y)} of true values below the predicted ${Math.round(q.level*100)}% quantile`}));
+    // classification: bins with under 0.1% of the model's predictions are not drawn (a handful of rows gives spikes)
+    const use=cls?CAL.rel(s.m,s.bench,id).filter(b=>b.share>=.001&&b.x!=null&&b.y!=null).map(b=>({x:b.x,y:b.y,tip:`<b>${esc(nm(id))}</b><br>confidence ${pct(b.lo,0)}–${pct(b.hi,0)}: ${pct(b.share)} of predictions<br>mean confidence ${pct(b.x)}, accuracy ${pct(b.y)}`}))
+                 :CAL.qc(s.m,s.bench,id).filter(q=>q.y!=null).map(q=>({x:q.level,y:q.y,tip:`<b>${esc(nm(id))}</b><br>${pct(q.y)} of true values below the predicted ${pct(q.level,1).replace('.0%','%')} quantile`}));
     if(use.length>1)D(S('path',{d:use.map((q,j)=>(j?'L':'M')+px(q.x).toFixed(1)+' '+py(q.y).toFixed(1)).join(''),fill:'none',stroke:col,'stroke-width':ours?2.4:1.6,'stroke-linejoin':'round',class:'fade'},svg),.2+k*.06);
     use.forEach((q,j)=>{D(S('circle',{cx:px(q.x),cy:py(q.y),r:ours?3.4:2.8,fill:ours?GR:PANEL,stroke:col,'stroke-width':1.3,class:'pop'},svg),.3+k*.06+j*.02);
       const hz=S('circle',{cx:px(q.x),cy:py(q.y),r:9,fill:'transparent'},svg);tipOn(w,hz,q.tip);});
-    if(!use.length)T(svg,x0+Sz/2,y0+Sz/2,'no saved predictions',{'text-anchor':'middle','font-family':SANS,'font-size':12,fill:MID});
+    if(!use.length)T(svg,x0+Sz/2,y0+Sz/2,'no curve',{'text-anchor':'middle','font-family':SANS,'font-size':12,fill:MID});
     if(anim)go(svg);else svg.classList.add('go');});
   $(2,'dkey').innerHTML=`<span><svg width="28" height="10"><line x1="1" y1="5" x2="27" y2="5" stroke="${GR}" stroke-width="2.4"/></svg>valli</span><span><svg width="28" height="10"><line x1="1" y1="5" x2="27" y2="5" stroke="${INK}" stroke-width="1.6"/></svg>other models</span><span><svg width="28" height="10"><line x1="1" y1="5" x2="27" y2="5" stroke="${INK}" stroke-dasharray="3 3"/></svg>perfect calibration</span>`;
-  $(2,'dnotes').innerHTML=[cls?'x: mean top-class probability in the bin; y: share of those rows predicted correctly. 10 equal-width bins; bins with fewer than 20 rows are not drawn.':'x: the predicted quantile’s level; y: share of true values at or below it, at the seven levels every run saved.',
-    `Query rows pooled over the tasks behind the leaderboard (${tasks.toLocaleString()} tasks, ${pooled.toLocaleString()} rows per model), so the pooled ${cls?'ECE (10 bins)':'error (7 levels)'} differs from the per-task ${cls?'ECE':'error'} in the chart above.`,
-    hasV?'':`valli was run up to ${VALLI_MAX} labelled rows; it is not in this setting.`].filter(Boolean).map(t=>`<li>${esc(t)}</li>`).join('');}
+  $(2,'dnotes').innerHTML=li([
+    cls?'x: mean top-class probability of the predictions in a bin; y: share of them predicted correctly. One point per confidence bin (15 equal-width bins); bins holding under 0.1% of a model’s predictions are not drawn, because a handful of rows gives spikes that mean nothing.'
+       :'x: the level of a predicted quantile (2.5% to 97.5%); y: share of true values below it.',
+    `The models are placed by average rank among the in-context models on the ${ct} tables; the number beside each name is its ${cls?'expected calibration error':'quantile calibration error'} from the same results. The curves use each model’s own scored splits.`,
+    !hasV&&'valli has no result in this choice.',
+  ]);}
 
 /* ================= drawing, lazily per slide ================= */
 const DRAW=[drawLeaderboard,drawAccuracy,drawCalibration],drawnW=[0,0,0];

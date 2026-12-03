@@ -305,8 +305,8 @@ export default function Home() {
     //   if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData }); if (playHeroWhenReady) hero.play(); }
     //   done('hero');
     // }).catch((e) => { console.error(e); done('hero'); });
-    // The valli team's hero (valli @ 9448147, benchmarks/raw/hero_v2/, copied to data/benchmarks/v2/hero_v2/): Elo at
-    // 50 labelled rows against compute to build each model.
+    // The valli team's hero (valli @ d5c751f, benchmarks/raw/grid/, copied to data/benchmarks/grid/): Elo with random
+    // forest = 1,000 at 32 labelled rows against compute to build each model.
     // Both load now; they are built after the logo is drawn: the chart, then (a frame later) the tree.
     const heroBuilt = Promise.all([import('./fx/bench-fig1.js'), import('./herodata').then((D) => D.loadHero()), afterLogo()]).then(([m, heroData]) => {
       if (alive && heroRef.current) { hero = m.drawFig1(heroRef.current, { autoplay: false, data: heroData }); if (playHeroWhenReady) hero.play(); }
