@@ -35,7 +35,7 @@ const chart = bumpChart(el, { xs: [8, 16, 32], xLabel: 'labelled rows', series: 
 | `per-table-strip` | new | each model's score on every table as dots, with the median | `rows[{label, ours, points[{v, label}]}]`, `metric`, `better` |
 | `tradeoff-scatter` | new | every model at two measures, best corner marked, labels kept apart | `points[{label, ours, highlight, x, y}]`, `xBetter`, `yBetter` |
 
-The two tables are one component (`sortTable`). `better` is `'higher'`, `'lower'` or `{ target: 0.9 }`.
+The two tables are one component (`sortTable`). `better` is `'higher'`, `'lower'` or `{ target: 0.9 }`. It also takes `nameAt` (the name column's position), columns with `sortable: false` or `look: 'muted'`, cells with `strong` (bold by your own rule), a `tip` on each name, and two-line headers (`sub` with "\n").
 
 ## Look
 

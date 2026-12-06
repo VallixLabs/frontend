@@ -11,7 +11,7 @@
     },
     "/benchmarks": {
       "title": "Benchmarks | Vallix Labs",
-      "description": "valli against 28 in-context tabular foundation models and 21 other models on TabArena and real scientific and business tables, at 8 to 1,024 labelled rows: leaderboard by average rank and Elo, accuracy and calibration."
+      "description": "valli against 28 in-context tabular foundation models and 21 other models on TabArena and real scientific and business tables, at 8 to 1,024 labelled rows: leaderboard by average rank and Elo, accuracy, calibration and results per table."
     },
     "/playground": {
       "title": "Playground | Vallix Labs",

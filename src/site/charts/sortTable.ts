@@ -3,34 +3,47 @@
  *   rank-table    the leaderboard: one column per number of labelled rows, each cell a place, Elo or average rank
  *   metric-table  one column per measure, the best value in each column in bold
  * Click a header to sort by it (again to reverse); a cell's tooltip can carry more numbers; "–" = no result. On phones
- * the name column stays put while the table scrolls sideways.
+ * the name column stays put while the table scrolls sideways (when it is the first column).
  */
 import { THEME } from './theme';
 import { type Chart, type Better, mount, bestFirst } from './core';
 
 export type TableColumn = {
-  key: string; label: string; sub?: string;
+  key: string; label: string;
+  /** small text under the label; "\n" starts a new line */
+  sub?: string;
   /** numeric columns: which way is better (sets the first sort direction and the bold best value) */
   better?: Better;
   /** bold the best value of the column */
   markBest?: boolean;
+  /** false: a column of text that does not sort (e.g. a model's group) */
+  sortable?: boolean;
+  /** 'muted': small grey words instead of numbers (e.g. a model's group) */
+  look?: 'muted';
   align?: 'l' | 'r' | 'c';
 };
-export type TableCell = { text: string; v?: number | null; tip?: string[] } | null;
-export type TableRow = { id: string; label: string; ours?: boolean; sub?: string; cells: Record<string, TableCell> };
+/** `strong`: bold this cell (for a rule of your own, e.g. the model in first place) */
+export type TableCell = { text: string; v?: number | null; tip?: string[]; strong?: boolean } | null;
+export type TableRow = {
+  id: string; label: string; ours?: boolean; sub?: string; cells: Record<string, TableCell>;
+  /** tooltip lines on the name */
+  tip?: string[];
+};
 export type SortTableSpec = {
   columns: TableColumn[]; rows: TableRow[];
-  /** the first sort: a column key, or "label" */
-  sort?: string;
+  /** the first sort: a column key, or "label"; `dir` -1 reverses it */
+  sort?: string; dir?: 1 | -1;
   nameHeader?: string;
+  /** where the name column goes among the columns (default 0, first) */
+  nameAt?: number;
   /** a header row over the value columns, e.g. "Labelled rows" */
   group?: string;
 };
 
 export function sortTable(host: HTMLElement, spec: SortTableSpec): Chart<SortTableSpec> {
-  let sortKey = spec.sort ?? 'label', dir = 1, lastSpec = spec;
+  let sortKey = spec.sort ?? 'label', dir: number = spec.dir ?? 1, lastSpec = spec;
   const chart: Chart<SortTableSpec> = mount(host, spec, ({ el, tip }, s) => {
-    if (s !== lastSpec) { lastSpec = s; sortKey = s.sort ?? 'label'; dir = 1; }
+    if (s !== lastSpec) { lastSpec = s; sortKey = s.sort ?? 'label'; dir = s.dir ?? 1; }
     const col = s.columns.find((c) => c.key === sortKey);
     const key = (r: TableRow) => {
       const v = r.cells[sortKey]?.v;
@@ -43,6 +56,10 @@ export function sortTable(host: HTMLElement, spec: SortTableSpec): Chart<SortTab
       const vs = s.rows.map((r) => r.cells[c.key]?.v).filter((v): v is number => v != null);
       best[c.key] = vs.length ? vs.reduce((p, q) => (bestFirst(c.better!, q) < bestFirst(c.better!, p) ? q : p)) : null;
     }
+    // the columns in order, with the name column at `nameAt`
+    type Col = TableColumn | 'name';
+    const at = Math.max(0, Math.min(s.columns.length, s.nameAt ?? 0));
+    const order: Col[] = [...s.columns.slice(0, at), 'name', ...s.columns.slice(at)];
     const tw = document.createElement('div'); tw.className = 'vxc-tw';
     const table = document.createElement('table'), thead = table.createTHead(), tbody = table.createTBody();
     if (s.group) {
@@ -52,10 +69,13 @@ export function sortTable(host: HTMLElement, spec: SortTableSpec): Chart<SortTab
       g.appendChild(th);
     }
     const hr = thead.insertRow();
-    const head = (k: string, label: string, sub: string | undefined, align: string) => {
-      const th = document.createElement('th'); th.dataset.k = k; th.className = align + (sortKey === k ? ' sorted' + (dir < 0 ? ' up' : '') : '');
+    const head = (k: string, label: string, sub: string | undefined, align: string, sortable: boolean) => {
+      const th = document.createElement('th'); th.className = align;
       const b = document.createElement('b'); b.textContent = label; th.appendChild(b);
-      if (sub) { const sm = document.createElement('small'); sm.textContent = sub; th.appendChild(sm); }
+      if (sub) sub.split('\n').forEach((line) => { const sm = document.createElement('small'); sm.textContent = line; th.appendChild(sm); });
+      hr.appendChild(th);
+      if (!sortable) return;
+      th.dataset.k = k; if (sortKey === k) th.classList.add('sorted', ...(dir < 0 ? ['up'] : []));
       th.onclick = () => { if (sortKey === k) dir = -dir; else { sortKey = k; dir = 1; } chart.update(s); };
       // a header is a sort button: focusable, and Enter or Space sorts too
       th.tabIndex = 0; th.title = `Sort by ${label}`;
@@ -63,17 +83,23 @@ export function sortTable(host: HTMLElement, spec: SortTableSpec): Chart<SortTab
       const up = (k === 'label' || s.columns.find((c) => c.key === k)?.better !== 'higher') === dir > 0;
       th.setAttribute('aria-sort', sortKey === k ? (up ? 'ascending' : 'descending') : 'none');
       th.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); th.click(); } };
-      hr.appendChild(th);
     };
-    head('label', s.nameHeader ?? 'Model', undefined, 'l');
-    for (const c of s.columns) head(c.key, c.label, c.sub, c.align ?? 'r');
+    for (const c of order) {
+      if (c === 'name') head('label', s.nameHeader ?? 'Model', undefined, 'l', true);
+      else head(c.key, c.label, c.sub, c.align ?? 'r', c.sortable !== false);
+    }
     for (const r of rows) {
       const tr = tbody.insertRow(); if (r.ours) tr.className = 'ours';
-      const nm = tr.insertCell(); nm.className = 'nm l'; nm.textContent = r.label;
-      if (r.sub) { const sm = document.createElement('small'); sm.textContent = r.sub; nm.appendChild(sm); }
-      for (const c of s.columns) {
+      for (const c of order) {
+        if (c === 'name') {
+          const nm = tr.insertCell(); nm.className = 'nm l'; nm.textContent = r.label;
+          if (r.sub) { const sm = document.createElement('small'); sm.textContent = r.sub; nm.appendChild(sm); }
+          if (r.tip) tip.on(nm, { title: r.label, lines: r.tip });
+          continue;
+        }
         const x = r.cells[c.key], td = tr.insertCell();
-        td.className = [c.align ?? 'r', sortKey === c.key ? 'sc' : '', !x ? 'na' : '', x && x.v != null && best[c.key] === x.v ? 'best' : ''].filter(Boolean).join(' ');
+        const bold = x != null && (x.strong ?? (x.v != null && best[c.key] === x.v));
+        td.className = [c.align ?? 'r', sortKey === c.key ? 'sc' : '', !x ? 'na' : '', bold ? 'best' : '', c.look === 'muted' ? 'muted' : ''].filter(Boolean).join(' ');
         td.textContent = x ? x.text : '–';
         if (x?.tip) { td.dataset.t = '1'; tip.on(td, { title: r.label, lines: x.tip }); }
       }

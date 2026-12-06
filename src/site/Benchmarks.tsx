@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { SiteFooter, SiteHeader } from './Chrome';
 import { usePageMeta } from './seo';
 import type { BenchmarksView } from './fx/benchmarks';
 
 /**
- * "Benchmarks", ported from the Claude Design file `Benchmarks.dc.html`: a row of tabs over the benchmark, drawn by
- * the design's benchmarks.js from the valli team's benchmark files (data/benchmarks/grid/*.csv, read by benchdata.ts).
- * A tab swaps its slide in place, as do ← and →; the URL hash names the slide (#leaderboard, #accuracy,
- * #calibration), so a link can open one. The open tab is the page's heading: it enlarges smoothly when chosen.
- * The tabs and the open slide's option dropdowns stay pinned under the site header while the rest scrolls.
+ * "Benchmarks": a row of tabs over the benchmark (the valli team's results.html, page by page: fx/benchmarks.js, from
+ * the team's files in data/benchmarks/grid/, read by benchdata.ts). A tab swaps its slide in place, as do ← and →; the
+ * URL hash names the slide (#leaderboard, #accuracy, #calibration, #pertable), so a link can open one. The open tab is
+ * the page's heading: its text enlarges smoothly inside a slot sized for the large text, so no tab moves. The tabs and
+ * the open slide's dropdowns stay pinned under the site header while the rest scrolls.
  */
 
 const pad = 'clamp(16px, 4vw, 56px)';
@@ -18,6 +18,7 @@ const PAGES = [
   { key: 'leaderboard', label: 'Leaderboard' },
   { key: 'accuracy', label: 'Accuracy' },
   { key: 'calibration', label: 'Calibration' },
+  { key: 'pertable', label: 'Per table' },
 ];
 
 export default function Benchmarks() {
@@ -34,16 +35,16 @@ export default function Benchmarks() {
   // Uses only refs and setPage, so the one made on the first render serves the key handler too.
   const [go] = useState(() => (i: number) => {
     if (i < 0 || i >= PAGES.length || i === pageRef.current) return;
-    const dir = i > pageRef.current ? 1 : -1;
     pageRef.current = i;
     setPage(i);
-    viewRef.current?.show(i, dir);
+    viewRef.current?.show(i);
     try { history.replaceState(history.state, '', '#' + PAGES[i].key); } catch { /* the hash is a convenience */ }
-    // Reading further down: bring the new slide's top (its options) back into view.
+    // Reading further down: open the new slide at its top, at once. The pinned tabs stay where they are on screen
+    // (this is the scroll at which they have just become pinned), so nothing moves but the content under them.
     const el = carRef.current;
     if (el) {
-      const top = el.getBoundingClientRect().top + scrollY - 64 - 8;
-      if (scrollY > top + 4) scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      const top = el.getBoundingClientRect().top + scrollY - 64;
+      if (scrollY > top + 1) scrollTo({ top, behavior: 'instant' });
     }
   });
 
@@ -75,7 +76,7 @@ export default function Benchmarks() {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const t = e.target instanceof HTMLElement ? e.target : null;
-      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable || t.getAttribute('role') === 'slider' || t.closest('.tw'))) return;
+      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable || t.getAttribute('role') === 'slider' || t.closest('.vxc-tw, [role="listbox"]'))) return;
       if (e.key === 'ArrowRight') { e.preventDefault(); go(pageRef.current + 1); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); go(pageRef.current - 1); }
     };
@@ -91,7 +92,7 @@ export default function Benchmarks() {
   // The selected tab: keyboard focus follows it when it was on a tab, and on phones, where the row scrolls, it is
   // brought into view.
   useEffect(() => {
-    const bar = tabsRef.current, tab = bar?.children[page] as HTMLElement | undefined;
+    const bar = tabsRef.current, tab = bar?.querySelectorAll<HTMLElement>('.bx-step')[page];
     if (!bar || !tab) return;
     if (document.activeElement && bar.contains(document.activeElement)) tab.focus({ preventScroll: true });
     if (bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth' });
@@ -113,10 +114,14 @@ export default function Benchmarks() {
           <div className="bx-sticky">
             <div ref={tabsRef} className="bx-steps" role="tablist" aria-label="Benchmark pages">
               {PAGES.map((p, i) => (
-                <button key={p.key} type="button" role="tab" className={'bx-step' + (i === page ? ' on' : '')} aria-selected={i === page} aria-controls="benchmarks"
-                  tabIndex={i === page ? 0 : -1} onClick={() => go(i)}>
-                  <span className="bx-lbl">{p.label}</span>
-                </button>
+                <Fragment key={p.key}>
+                  {i > 0 && <span className="bx-sep" aria-hidden="true" />}
+                  <button type="button" role="tab" className={'bx-step' + (i === page ? ' on' : '')} aria-selected={i === page} aria-controls="benchmarks"
+                    tabIndex={i === page ? 0 : -1} onClick={() => go(i)}>
+                    <span className="bx-lbl">{p.label}</span>
+                    <span className="bx-sz" aria-hidden="true">{p.label}</span>
+                  </button>
+                </Fragment>
               ))}
             </div>
             <div ref={barRef} />

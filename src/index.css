@@ -82,25 +82,30 @@ input::placeholder { color: #8f8b84; }
 .bx-sticky { position: sticky; top: 64px; z-index: 20; padding: 2px 0 14px; background: #f6f5f2;
   /* full-bleed opaque backdrop and bottom rule drawn with shadows, so nothing widens the page or shows through */
   box-shadow: 0 0 0 100vmax #f6f5f2, 0 1px 0 100vmax rgba(20,20,20,.09); clip-path: inset(0 -100vmax -1px); }
-.bx-steps { position: relative; display: flex; justify-content: center; align-items: baseline; gap: 4px; min-height: 66px; margin: 0 0 8px; }
-.bx-step { flex: none; display: inline-flex; align-items: baseline; padding: 8px 14px; border: 0; background: none; font: inherit; color: #8f8b84; white-space: nowrap; cursor: pointer; transition: color .2s; }
+.bx-steps { position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 4px; min-height: 66px; margin: 0 0 8px; }
+.bx-step { flex: none; display: inline-grid; align-items: end; justify-items: center; padding: 8px min(14px, 1vw); border: 0; background: none; font: inherit; color: #8f8b84; white-space: nowrap; cursor: pointer; transition: color .2s; }
 .bx-step:hover { color: #141414; }
 .bx-step.on { color: #141414; cursor: default; }
-/* the open tab is the page's heading: it enlarges smoothly (ease-out), and the one left shrinks back the same way */
-.bx-step .bx-lbl { display: inline-block; font-size: 17px; font-weight: 500; line-height: 1.1; letter-spacing: 0;
+/* each tab's slot is as wide and tall as its label in the large size (the hidden .bx-sz), so when the open tab's text
+   enlarges smoothly (ease-out), no tab and nothing below moves */
+.bx-step .bx-lbl, .bx-step .bx-sz { grid-area: 1 / 1; font-weight: 500; line-height: 1.1; }
+.bx-step .bx-sz { visibility: hidden; font-size: min(48px, 3.4vw); letter-spacing: -0.035em; }
+.bx-step .bx-lbl { font-size: 17px; letter-spacing: 0;
   transition: font-size .45s cubic-bezier(.22, .61, .36, 1), letter-spacing .45s cubic-bezier(.22, .61, .36, 1); }
-.bx-step.on .bx-lbl { font-size: clamp(32px, 3.6vw, 48px); letter-spacing: -0.035em; }
-.bx-step + .bx-step::before { content: ""; align-self: center; width: 28px; height: 1px; margin-right: 18px; background: #cfccc5; }
+.bx-step.on .bx-lbl { font-size: min(48px, 3.4vw); letter-spacing: -0.035em; }
+/* the rule between tabs, level with the middle of the small labels */
+.bx-sep { flex: none; width: min(28px, 2vw); height: 1px; margin: 0 min(4px, .3vw) 17px; background: #cfccc5; }
 .bx-step:focus-visible { outline: 2px solid #2e5c36; outline-offset: -3px; }
 @media (prefers-reduced-motion: reduce) { .bx-step .bx-lbl { transition: none; } }
 @media (max-width: 560px) {
   .bx-sticky { padding-bottom: 12px; }
-  .bx-steps { justify-content: flex-start; justify-content: safe center; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 6px; padding: 0 16px; min-height: 52px; }
+  .bx-steps { justify-content: flex-start; justify-content: safe center; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 6px; padding: 0 16px; min-height: 40px; }
   .bx-steps::-webkit-scrollbar { display: none; }
-  .bx-step { padding: 6px 8px; }
-  .bx-step .bx-lbl { font-size: 15px; }
-  .bx-step.on .bx-lbl { font-size: 27px; }
-  .bx-step + .bx-step::before { width: 14px; margin-right: 12px; }
+  /* phones: sizes follow the screen width so all four tabs fit in one row that never scrolls */
+  .bx-step { padding: 6px 1vw; }
+  .bx-step .bx-lbl { font-size: 3.4vw; }
+  .bx-step.on .bx-lbl, .bx-step .bx-sz { font-size: 4.1vw; }
+  .bx-sep { width: 2vw; margin: 0 .6vw calc(6px + 1.8vw); }
 }
 
 /* Landing tree on phones and portrait tablets: the heading sits at the top and the explanation boxes at the

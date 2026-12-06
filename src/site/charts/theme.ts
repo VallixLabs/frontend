@@ -69,6 +69,7 @@ const CSS = `
 .vxc td.nm{font-family:${THEME.sans};font-size:14.5px}
 .vxc td.nm small{display:block;font-size:10px;color:${THEME.mid};font-family:${THEME.mono};letter-spacing:.02em;line-height:1.2}
 .vxc td.na{color:${THEME.faint}}
+.vxc td.muted{font-family:${THEME.sans};font-size:12.5px;color:${THEME.mid}}
 .vxc td.sc{background:rgba(20,20,20,.03)}
 .vxc td.best{font-weight:700;color:${THEME.ink}}
 .vxc td[data-t]{cursor:default}

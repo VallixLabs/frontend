@@ -1,5 +1,16 @@
 # How to show the results (for the frontend team)
 
+> **Build the site to look and behave exactly like `results.html` in this folder (5 Dec 2026).**
+> Open it in any browser; it is one self-contained file with all the data inside. It is the reference design: copy
+> its four pages (Leaderboard, Accuracy, Calibration, Per table), their layout, selectors, sortable tables, charts,
+> hover tooltips and wording. Do not add pages, model descriptions or rounding beyond what it shows.
+>
+> - Our model is **valli** (model id `kumo_small_pst1`), the only model of ours to show. Highlight it in green
+>   (`#008300`); every other model stays grey.
+> - Every number in `results.html` comes from the CSV files in this folder (`metrics.csv`, `per_table.csv`,
+>   `reliability_bins.csv`, `quantile_calibration.csv`, `models.csv`), so the live site can be built from the CSVs
+>   and checked against `results.html`.
+
 Redraw everything from the files in this folder; the PNG/SVG charts here are drafts. All values are raw: nothing has
 been rounded for display or left out. 50 models: valli, 28 in-context foundation models, 16 baselines trained per
 table, and 5 training / GP-like foundation models. (EBM and the Gaussian process were not included.)
