@@ -2,16 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- Google Tag Manager (container GTM-NC3RWBCG): page statistics -->
+    <!-- Google Tag Manager: one container per domain, chosen by the host the page is served from
+         (.in hosts: GTM-MGRRXZL9; every other host, .com: GTM-NC3RWBCG) -->
     <script>
-      (function (w, d, s, l, i) {
+      (function (w, d, s, l) {
+        var i = /\.in$/i.test(w.location.hostname) ? 'GTM-MGRRXZL9' : 'GTM-NC3RWBCG';
         w[l] = w[l] || [];
         w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-        var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : '';
+        var f = d.getElementsByTagName(s)[0], j = d.createElement(s);
         j.async = true;
-        j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
+        j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i;
         f.parentNode.insertBefore(j, f);
-      })(window, document, 'script', 'dataLayer', 'GTM-NC3RWBCG');
+      })(window, document, 'script', 'dataLayer');
     </script>
     <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -78,9 +80,6 @@
     />
   </head>
   <body>
-    <!-- Google Tag Manager (noscript) -->
-    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-NC3RWBCG" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-    <!-- End Google Tag Manager (noscript) -->
     <div id="root"></div>
     <noscript>
       <h1>Vallix Labs</h1>
