@@ -173,8 +173,8 @@ export function AnvayahMain({ a }: { a: AnvayahApi }) {
   const parsing = cur.parse === 'parsing';
   const total = cur.raw?.kind === 'pdf' ? cur.raw.total : null;
 
-  // The table is ready: sweep it in over the raw file, right to left. The green bar travels the stage while the table
-  // is uncovered behind it; both run on the Web Animations API and are cancelled if the project changes.
+  // The table is ready: the green bar scans the PDF (left pane) from right to left while the table is uncovered, in step
+  // with it, in the right pane; both run on the Web Animations API and are cancelled if the project changes.
   useEffect(() => {
     if (!cur.reveal || cur.parse !== 'done') return;
     const tb = tblRef.current, bar = sweepRef.current, body = stageRef.current;
@@ -248,14 +248,15 @@ export function AnvayahMain({ a }: { a: AnvayahApi }) {
         )}
 
         {file && (
-          <div className={'st-split' + (cur.parse === 'done' ? ' st-split-done' : '')}>
+          <div className={'st-split' + (cur.parse === 'done' && !cur.reveal ? ' st-split-done' : '')}>
             <div className="st-pane">
               <div className="st-stagebar">
                 <span className="st-tag st-tag-raw">Raw file</span>
                 <span className="st-stagenote" title={rawNote}>{rawNote}</span>
               </div>
-              <div className="st-stagebody">
+              <div ref={stageRef} className="st-stagebody">
                 {cur.raw && <RawView raw={cur.raw} name={file.name} ext="pdf" />}
+                <div ref={sweepRef} className="st-sweep" aria-hidden="true"><span className="st-sweep-tag">Anvayah</span></div>
               </div>
             </div>
             <div className="st-pane">
@@ -263,7 +264,7 @@ export function AnvayahMain({ a }: { a: AnvayahApi }) {
                 <span className={'st-tag ' + (cur.parse === 'done' ? 'st-tag-tbl' : 'st-tag-raw')}>Table</span>
                 <span className="st-stagenote" title={tableNote}>{tableNote}</span>
               </div>
-              <div ref={stageRef} className="st-stagebody">
+              <div className="st-stagebody">
                 {(cur.parse !== 'done' || cur.reveal) && cur.parse !== 'failed' && (
                   <div className="st-rawmsg" role="status">
                     {parsing
@@ -287,7 +288,6 @@ export function AnvayahMain({ a }: { a: AnvayahApi }) {
                     </div>
                   </div>
                 )}
-                <div ref={sweepRef} className="st-sweep" aria-hidden="true"><span className="st-sweep-tag">Anvayah</span></div>
               </div>
             </div>
           </div>
