@@ -1,5 +1,5 @@
 export type BenchmarksView = {
-  /** Show slide `page` (0 Leaderboard, 1 Accuracy, 2 Calibration, 3 Per table), in place. */
+  /** Show slide `page` (0 Leaderboard, 1 Accuracy, 2 Calibration), in place. */
   show(page: number): void;
   destroy(): void;
 };

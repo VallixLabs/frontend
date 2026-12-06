@@ -2,7 +2,6 @@ import { lineByContext } from '../charts/lineByContext';
 import { dotInterval } from '../charts/dotInterval';
 import { calibrationOverlay } from '../charts/calibrationOverlay';
 import { sortTable } from '../charts/sortTable';
-import { heatmap } from '../charts/heatmap';
 import { THEME } from '../charts/theme';
 
 // The Benchmarks page's content: the valli team's reference results page (VallixLabs/valli, benchmarks/raw/grid/
@@ -13,9 +12,8 @@ import { THEME } from '../charts/theme';
 //   Accuracy     per task: the chosen measure at one number of rows (dots with 95% intervals, best first) beside the
 //                same measure by context, then every measure in a sortable table
 //   Calibration  the same for the calibration measures, then calibration curves: valli and three chosen models
-//   Per table    valli's place on every table at every number of rows (heat map; a click opens the table), then that
-//                table's models with their places and metrics
-// Selections are shared between the pages, as in results.html. The numbers are the team's CSVs (../benchdata.ts);
+// Accuracy and Calibration show one task at a time, chosen in their Task dropdown (results.html shows both tasks one
+// after the other). Other selections are shared between the pages, as in results.html. The numbers are the team's CSVs (../benchdata.ts);
 // nothing is computed here beyond choosing, sorting and formatting, and numbering places from average ranks.
 // The page's tabs are drawn by Benchmarks.tsx, which calls show(); each slide's selections go in `opt.bar`, which the
 // page pins with the tabs.
@@ -111,7 +109,7 @@ function makeDropdown() {
   return { toggle(b, labels, cur, pick) { if (list && btn === b) close(true); else open(b, labels, cur, pick); }, close: () => close(), destroy() { close(); layer.remove(); } };
 }
 
-/** Draw the benchmark into `host` on slide `opt.page` (0 Leaderboard, 1 Accuracy, 2 Calibration, 3 Per table), with
+/** Draw the benchmark into `host` on slide `opt.page` (0 Leaderboard, 1 Accuracy, 2 Calibration), with
  *  each slide's selections in `opt.bar` (the page's pinned block) or, without one, above the slides; returns
  *  { show(page), destroy() }. */
 export function mountBenchmarks(host, data, opt = {}) {
@@ -123,7 +121,6 @@ export function mountBenchmarks(host, data, opt = {}) {
   /* ================= data and words (as results.html) ================= */
   const V = data.ours, MS = data.ms, M = data.models, nm = (id) => (M[id] || { name: id }).name, GROUP = (id) => (M[id] || {}).group || '';
   const SCOPES = [['overall', 'Overall (3 real benchmarks)'], ['tabarena', 'TabArena'], ['scientific', 'Real scientific'], ['business', 'Real business'], ['synthetic', 'Synthetic (check)'], ['synthetic_cont', 'Synthetic, continuous targets only']];
-  const BENCHES = [['tabarena', 'TabArena'], ['scientific', 'Real scientific'], ['business', 'Real business'], ['synthetic', 'Synthetic (check)']];
   const TASKS = [['all', 'Both tasks'], ['classification', 'Classification'], ['regression', 'Regression']];
   const FIELDS = [['in_context', 'In-context models + valli'], ['all', 'All models']];
   const SHOW = [['place', 'Place (1 = best, by average rank)'], ['elo', 'Elo'], ['avg_rank', 'Average rank']];
@@ -165,31 +162,28 @@ export function mountBenchmarks(host, data, opt = {}) {
   const places = (c) => { const ids = [...c.models.keys()].filter((k) => c.models.get(k).avg_rank), out = new Map(); for (const k of ids) out.set(k, 1 + ids.filter((o) => c.models.get(o).avg_rank.v < c.models.get(k).avg_rank.v).length); return out; };
 
   /* ================= state, shared between the pages (as results.html) ================= */
-  const S = { scope: 'overall', task: 'all', field: 'in_context', m: 32, show: 'place', bench: 'tabarena', ptask: 'classification', ds: null, metric: {}, picks: {} };
-  let PT = null, ptLoading = false;
+  // task: the Leaderboard's (both tasks or one); ctask: the task Accuracy and Calibration show
+  const S = { scope: 'overall', task: 'all', ctask: 'classification', field: 'in_context', m: 32, show: 'place', metric: {}, picks: {} };
   const SEGS = [
     [['scope', 'Benchmark'], ['task', 'Task'], ['field', 'Models compared'], ['show', 'Show in cells']],
-    [['scope', 'Benchmark'], ['task', 'Task'], ['field', 'Models compared'], ['m', 'Labelled rows (context)']],
-    [['scope', 'Benchmark'], ['task', 'Task'], ['field', 'Models compared'], ['m', 'Labelled rows (context)']],
-    [['bench', 'Benchmark'], ['ptask', 'Task'], ['field', 'Models compared'], ['ds', 'Table'], ['m', 'Labelled rows (context)']],
+    [['scope', 'Benchmark'], ['ctask', 'Task'], ['field', 'Models compared'], ['m', 'Labelled rows (context)']],
+    [['scope', 'Benchmark'], ['ctask', 'Task'], ['field', 'Models compared'], ['m', 'Labelled rows (context)']],
   ];
-  const tablesOf = () => (PT && PT.tables[S.bench] ? PT.tables[S.bench][S.ptask] : []) || [];
   function options(k) {
     switch (k) {
       case 'scope': return SCOPES; case 'task': return TASKS; case 'field': return FIELDS; case 'show': return SHOW;
-      case 'm': return MS.map((m) => [m, String(m)]); case 'bench': return BENCHES; case 'ptask': return TASKS.slice(1);
-      case 'ds': return tablesOf().map((t) => [t, t]);
+      case 'm': return MS.map((m) => [m, String(m)]); case 'ctask': return TASKS.slice(1);
     }
     return [];
   }
 
   /* ================= skeleton: the selection rows and four slides ================= */
   const barBox = document.createElement('div'); barBox.className = 'vxb';
-  barBox.innerHTML = SEGS.map((segs, p) => `<div class="bx-ctrls" data-p="${p}" role="group" aria-label="${['Leaderboard', 'Accuracy', 'Calibration', 'Per table'][p]} selections" hidden>`
+  barBox.innerHTML = SEGS.map((segs, p) => `<div class="bx-ctrls" data-p="${p}" role="group" aria-label="${['Leaderboard', 'Accuracy', 'Calibration'][p]} selections" hidden>`
     + segs.map(([k, l]) => `<div class="bx-dd" data-k="${k}"><span class="lab">${l}</span><button type="button" class="bx-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${l}"><span class="v"></span></button></div>`).join('') + '</div>').join('');
   if (opt.bar) opt.bar.appendChild(barBox); else host.before(barBox);
   host.innerHTML = `<p class="intro">Every model was scored on the same tables, the same labelled rows and the same 256 held-out rows: 30 splits per table and context. The three real-world benchmarks are TabArena, real scientific and real business. Synthetic is a separate check.</p>`
-    + ['Leaderboard', 'Accuracy', 'Calibration', 'Per table'].map((t, p) => `<div class="bx-slide" data-p="${p}" hidden><h2 class="sr">${t}</h2><div data-r="body"></div></div>`).join('');
+    + ['Leaderboard', 'Accuracy', 'Calibration'].map((t, p) => `<div class="bx-slide" data-p="${p}" hidden><h2 class="sr">${t}</h2><div data-r="body"></div></div>`).join('');
   const slides = [...host.querySelectorAll('.bx-slide')], bars = [...barBox.querySelectorAll('.bx-ctrls')];
   let page = -1;
 
@@ -204,7 +198,6 @@ export function mountBenchmarks(host, data, opt = {}) {
   function set(k, v) {
     if (S[k] === v) return;
     S[k] = v;
-    if (k === 'bench' || k === 'ptask') S.ds = null;
     renderBar(page); draw(page);
   }
   /** A dropdown inside a card (chart metric, compared models): label above a pill, as the pinned ones. */
@@ -221,7 +214,7 @@ export function mountBenchmarks(host, data, opt = {}) {
   }
 
   /* ================= drawing: each draw replaces its slide's body and charts ================= */
-  const charts = [[], [], [], []];
+  const charts = [[], [], []];
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const card = (title, note) => { const c = el('div', 'card'); c.appendChild(el('h3', '', title)); if (note) c.appendChild(el('p', 'note', note)); return c; };
   const mountChart = (p, fn, host2, spec) => { const c = fn(host2, spec); charts[p].push(c); return c; };
@@ -264,8 +257,8 @@ export function mountBenchmarks(host, data, opt = {}) {
     });
   }
 
-  /* ---------- Accuracy and Calibration: one section per task ---------- */
-  const tasksShown = () => (S.task === 'all' ? ['classification', 'regression'] : [S.task]);
+  /* ---------- Accuracy and Calibration: the task chosen in their Task dropdown ---------- */
+  const tasksShown = () => [S.ctask];
   function metricSection(p, body, task, metrics, title, noteText, kind) {
     const c = cellAll(S.scope, task, S.field, S.m);
     if (!c) { body.appendChild(card(title, 'No results for this benchmark, task and context.')); return null; }
@@ -356,56 +349,8 @@ export function mountBenchmarks(host, data, opt = {}) {
     }
   }
 
-  /* ---------- Per table ---------- */
-  function drawPerTable() {
-    const body = reset(3);
-    if (!PT) {
-      body.appendChild(el('div', 'loading', 'Loading the per-table results…'));
-      if (!ptLoading) { ptLoading = true; data.perTable().then((d) => { PT = d; if (alive && page === 3) { renderBar(3); draw(3); } }).catch((e) => { console.error(e); body.lastChild.textContent = 'The per-table results could not be loaded.'; }); }
-      return;
-    }
-    const tabs = tablesOf();
-    if (!S.ds || !tabs.includes(S.ds)) { S.ds = tabs[0]; renderBar(3); }
-    const B = label(BENCHES, S.bench);
-    const c1 = card(`valli’s place on every table · ${B} · ${S.ptask}`,
-      `Place among the models compared (1 = best), from the average rank over the splits every model scored, ranked by ${S.ptask === 'classification' ? 'log loss' : 'CRPS'} as on the leaderboard. Darker = better. Click a cell to open that table below. “–” = the table cannot supply that many labelled rows.`);
-    const h1 = el('div'); c1.appendChild(h1); body.appendChild(c1);
-    mountChart(3, heatmap, h1, {
-      rowHeader: 'Table', scale: ['1st', 'last'], selected: { row: S.ds, col: String(S.m) },
-      rows: tabs.map((ds) => ({ id: ds, label: ds })), cols: MS.map((m) => ({ key: String(m), label: String(m) })),
-      cells: Object.fromEntries(tabs.map((ds) => [ds, Object.fromEntries(MS.map((m) => {
-        const r = PT.ranks.get(`${ds}|${m}|${S.field}`), x = r && r.r.get(V);
-        if (!x) return [String(m), null];
-        const n = r.r.size;
-        return [String(m), { text: String(x[1]), of: String(n), f: (x[1] - 1) / Math.max(1, n - 1), tip: [`valli place ${x[1]} of ${n}`, `average rank ${x[0]} over ${r.units} splits`] }];
-      }))])),
-      onSelect: (ds, m) => { S.ds = ds; S.m = +m; renderBar(3); draw(3); },
-    });
-    const r = PT.ranks.get(`${S.ds}|${S.m}|${S.field}`), per = PT.per.get(`${S.ds}|${S.m}`);
-    const cols = S.ptask === 'classification' ? ['auc', 'accuracy', 'logloss', 'brier', 'ece'] : ['r2', 'rmse_n', 'crps_n', 'mae', 'cal_err', 'cov90'];
-    const c2 = card(`${S.ds} · ${S.m} labelled rows`, !r || !per ? `This table cannot supply ${S.m} labelled rows.`
-      : `Ranked over the ${r.units} splits every compared model scored. Metric columns are each model’s mean over its own scored splits (“splits” column; 30 = all). Click a header to sort.`);
-    body.appendChild(c2);
-    if (!r || !per) return;
-    const h2 = el('div'); c2.appendChild(h2);
-    mountChart(3, sortTable, h2, {
-      sort: 'place', nameAt: 2,
-      columns: [{ key: 'place', label: 'Place', better: 'lower' }, { key: 'ar', label: 'Average rank', sortable: false },
-        { key: 'group', label: 'Group', align: 'l', sortable: false, look: 'muted' },
-        ...cols.map((k) => ({ key: k, label: MET[k][0], better: betterOf(k), markBest: true })), { key: 'n', label: 'Splits', sortable: false }],
-      rows: [...r.r.entries()].map(([mo, [ar, p]]) => {
-        const m = per.get(mo) || {};
-        return { id: mo, label: nm(mo), ours: mo === V, cells: {
-          place: { text: String(p), v: p, strong: p === 1 }, ar: { text: ar.toFixed(2) }, group: { text: GROUP(mo) },
-          ...Object.fromEntries(cols.map((k) => [k, m[k] != null ? { text: fmt(k, m[k]), v: m[k] } : null])),
-          n: { text: m.n != null ? String(m.n) : '–' },
-        } };
-      }),
-    });
-  }
-
   /* ================= pages ================= */
-  const DRAW = [drawLeaderboard, drawAccuracy, drawCalibration, drawPerTable];
+  const DRAW = [drawLeaderboard, drawAccuracy, drawCalibration];
   let alive = true;
   function draw(p) { if (p >= 0 && slides[p] && !slides[p].hidden) DRAW[p](); }
   // a page change swaps the slide and its selections in place: nothing slides or moves

@@ -8,11 +8,8 @@
  *   models.csv                display name, group and a note on how each model was run
  *   reliability_bins.csv      reliability curves (classification)          } loaded when the Calibration slide is
  *   quantile_calibration.csv  quantile calibration curves (regression)     } first shown (3.4 MB together)
- *   per_table.csv             every metric per model × table × labelled rows } loaded when the Per table slide is
- *   per_table_ranks.csv       places per table (from results.html; see scripts/per-table-ranks.py) } first shown
  * Nothing here invents a number: rows are parsed, and the page only chooses, sorts and formats them. The one thing
  * derived is a model's place, which the team defines as its order by average rank within the field (`place()`).
- * Updated by: copying the same files from a newer valli checkout and running scripts/per-table-ranks.py.
  */
 
 export const SOURCE = { repo: 'VallixLabs/valli', commit: 'd5c751f', path: 'benchmarks/raw/grid/' };
@@ -42,16 +39,6 @@ export type Calibration = {
   qc(m: number, scope: Scope, model: string): QcPoint[];
 };
 
-/** The Per table slide's data. */
-export type PerTable = {
-  /** benchmark -> task -> its tables, sorted */
-  tables: Record<string, Record<'classification' | 'regression', string[]>>;
-  /** `${dataset}|${m}` -> model -> metric means over the model's own scored splits, and `n` = those splits */
-  per: Map<string, Map<string, Record<string, number>>>;
-  /** `${dataset}|${m}|${field}` -> the splits every compared model scored, and model -> [average rank, place] */
-  ranks: Map<string, { units: number; r: Map<string, [number, number]> }>;
-};
-
 export type BenchData = {
   source: typeof SOURCE;
   /** valli's model id */
@@ -62,7 +49,6 @@ export type BenchData = {
   cell(m: number, scope: Scope, task: Task, field: Field, metric: Metric): Cell | undefined;
   place: typeof place;
   calibration: () => Promise<Calibration>;
-  perTable: () => Promise<PerTable>;
 };
 
 /** RFC 4180 CSV (quoted fields allowed) -> rows of fields; the first row is the header. */
@@ -99,7 +85,7 @@ const num = (s: string) => { const v = Number(s); if (s === '' || Number.isNaN(v
 const opt = (s: string) => (s === '' || s.toLowerCase() === 'nan' ? null : num(s));
 const key = (...p: (string | number)[]) => p.join('|');
 
-export function buildData(t: { metrics: string; models: string }): Omit<BenchData, 'calibration' | 'perTable'> {
+export function buildData(t: { metrics: string; models: string }): Omit<BenchData, 'calibration'> {
   const [mh, ...mb] = rowsOf(t.models);
   const mc = columns(mh, ['model', 'name', 'group', 'note'], 'models.csv');
   const models: Record<string, Model> = {};
@@ -164,40 +150,6 @@ function buildCalibration(rb: string, qc: string): Calibration {
   };
 }
 
-const PT_METRICS = ['auc', 'accuracy', 'logloss', 'brier', 'ece', 'r2', 'rmse_n', 'crps_n', 'mae', 'cal_err', 'cov90'];
-function buildPerTable(perCsv: string, ranksCsv: string): PerTable {
-  const [ph, ...pb] = rowsOf(perCsv);
-  const c = columns(ph, ['model', 'bench', 'task', 'dataset', 'm', 'n_splits', ...PT_METRICS], 'per_table.csv');
-  const per: PerTable['per'] = new Map(), where = new Map<string, [string, string]>();
-  for (const r of pb) {
-    const k = key(r[c.dataset], num(r[c.m]));
-    let byModel = per.get(k);
-    if (!byModel) per.set(k, byModel = new Map());
-    const v: Record<string, number> = { n: num(r[c.n_splits]) };
-    for (const mt of PT_METRICS) { const x = opt(r[c[mt]]); if (x != null) v[mt] = x; }
-    byModel.set(r[c.model], v);
-    where.set(r[c.dataset], [r[c.bench], r[c.task]]);
-  }
-  const [rh, ...rb] = rowsOf(ranksCsv);
-  const q = columns(rh, ['dataset', 'm', 'field', 'units', 'model', 'avg_rank', 'place'], 'per_table_ranks.csv');
-  const ranks: PerTable['ranks'] = new Map();
-  for (const r of rb) {
-    const k = key(r[q.dataset], num(r[q.m]), r[q.field]);
-    let e = ranks.get(k);
-    if (!e) ranks.set(k, e = { units: num(r[q.units]), r: new Map() });
-    e.r.set(r[q.model], [num(r[q.avg_rank]), num(r[q.place])]);
-  }
-  // the tables: those with places, by benchmark and task
-  const tables: PerTable['tables'] = {};
-  const ranked = new Set([...ranks.keys()].map((k) => k.split('|')[0]));
-  for (const [ds, [bench, task]] of where) {
-    if (!ranked.has(ds) || (task !== 'classification' && task !== 'regression')) continue;
-    ((tables[bench] ??= { classification: [], regression: [] })[task]).push(ds);
-  }
-  for (const t of Object.values(tables)) { t.classification.sort(); t.regression.sort(); }
-  return { tables, per, ranks };
-}
-
 let loaded: Promise<BenchData> | undefined;
 /** The benchmark, loaded once per page view; the calibration curves on first use. */
 export function loadBenchmarks(): Promise<BenchData> {
@@ -206,14 +158,9 @@ export function loadBenchmarks(): Promise<BenchData> {
     import('./data/benchmarks/grid/reliability_bins.csv?raw'),
     import('./data/benchmarks/grid/quantile_calibration.csv?raw'),
   ]).then(([rb, qc]) => buildCalibration(rb.default, qc.default));
-  let pt: Promise<PerTable> | undefined;
-  const perTable = () => pt ??= Promise.all([
-    import('./data/benchmarks/grid/per_table.csv?raw'),
-    import('./data/benchmarks/grid/per_table_ranks.csv?raw'),
-  ]).then(([per, ranks]) => buildPerTable(per.default, ranks.default));
   loaded ??= Promise.all([
     import('./data/benchmarks/grid/metrics.csv?raw'),
     import('./data/benchmarks/grid/models.csv?raw'),
-  ]).then(([metrics, models]) => ({ ...buildData({ metrics: metrics.default, models: models.default }), calibration, perTable }));
+  ]).then(([metrics, models]) => ({ ...buildData({ metrics: metrics.default, models: models.default }), calibration }));
   return loaded;
 }

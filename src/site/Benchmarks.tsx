@@ -7,7 +7,7 @@ import type { BenchmarksView } from './fx/benchmarks';
 /**
  * "Benchmarks": a row of tabs over the benchmark (the valli team's results.html, page by page: fx/benchmarks.js, from
  * the team's files in data/benchmarks/grid/, read by benchdata.ts). A tab swaps its slide in place, as do ← and →; the
- * URL hash names the slide (#leaderboard, #accuracy, #calibration, #pertable), so a link can open one. The open tab is
+ * URL hash names the slide (#leaderboard, #accuracy, #calibration), so a link can open one. The open tab is
  * the page's heading: its text enlarges smoothly inside a slot sized for the large text, so no tab moves. The tabs and
  * the open slide's dropdowns stay pinned under the site header while the rest scrolls.
  */
@@ -18,7 +18,6 @@ const PAGES = [
   { key: 'leaderboard', label: 'Leaderboard' },
   { key: 'accuracy', label: 'Accuracy' },
   { key: 'calibration', label: 'Calibration' },
-  { key: 'pertable', label: 'Per table' },
 ];
 
 export default function Benchmarks() {
