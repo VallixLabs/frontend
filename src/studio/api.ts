@@ -42,7 +42,18 @@ export type HistoryRow = { id: string; name: string; table: string; state: Run['
  * became the column names. */
 export type ParsedPdf = { filename: string; page: number; page_count: number; columns: string[]; rows: string[][]; header_rows: number; seconds: number };
 
+/** One cell of Anvayah's grid; row and column ends are inclusive (a header over two columns has col_end = col_start + 1). */
+export type LayoutCell = { row_start: number; row_end: number; col_start: number; col_end: number; text: string; is_column_header: boolean };
+/** One PDF page read by Anvayah, exactly as it laid the table out (POST /api/anvayah/parse): nothing flattened. */
+export type ParsedLayout = { filename: string; page: number; page_count: number; n_rows: number; n_cols: number; cells: LayoutCell[]; seconds: number };
+
 const json = <T,>(r: Response) => r.json() as Promise<T>;
+const pdfForm = (file: File, page: number) => {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  form.append('page', String(page));
+  return form;
+};
 const post = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 export const studioApi = {
@@ -54,12 +65,10 @@ export const studioApi = {
    * so the page should hold only the table. Refusals of the PDF itself (encrypted, damaged, no such page, no table on
    * the page) come back as an ApiError (422) whose message says why.
    */
-  parsePdf: async (file: File, page: number) => {
-    const form = new FormData();
-    form.append('file', file, file.name);
-    form.append('page', String(page));
-    return json<ParsedPdf>(await request('/api/parse/pdf', { method: 'POST', body: form }));
-  },
+  parsePdf: async (file: File, page: number) => json<ParsedPdf>(await request('/api/parse/pdf', { method: 'POST', body: pdfForm(file, page) })),
+
+  /** The same read, returned as Anvayah laid the table out (spanning cells, header marks; the Anvayah playground). */
+  parseLayout: async (file: File, page: number) => json<ParsedLayout>(await request('/api/anvayah/parse', { method: 'POST', body: pdfForm(file, page) })),
 
   /** The user's runs still on the server. */
   history: async () => (await json<{ history: HistoryRow[] }>(await request('/api/runs'))).history,

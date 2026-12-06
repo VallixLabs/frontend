@@ -8,6 +8,8 @@ import { usePageMeta } from '../site/seo';
 import { bakeState, PREDICT_MODELS, studioApi, type BakeState, type ModelKey, type Prediction, type PredictModel, type Result, type RowPage, type Run } from './api';
 import { openPdf, rawText, type PdfView, type Raw } from './raw';
 import { ACCEPT, csvName, isMissing, readTable, sampleTable, tableFromPdf, tableFromRun, TableReadError, toCsv, type Table } from './table';
+import { AnvayahIcon, AnvayahMain, useAnvayah } from './anvayah';
+import { Arrow, Dots, RawView } from './ui';
 import './studio.css';
 
 /**
@@ -78,8 +80,6 @@ const size = (b: number) => (b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFi
 const mmss = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const sentence = (s: string) => { const t = s.trim(); return t ? t[0].toUpperCase() + t.slice(1) + (/[.!?)]$/.test(t) ? '' : '.') : t; };
 const waitText = (s: number) => (s < 90 ? `${Math.ceil(s)} seconds` : s < 5400 ? `${Math.ceil(s / 60)} minutes` : `${Math.round(s / 3600)} hours`);
-const Arrow = () => <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" /></svg>;
-const Dots = () => <span className="st-dots" aria-hidden="true"><i /><i /><i /></span>;
 
 // ------------------------------------------------------------------ what this browser remembers
 // A per-viewer convenience: if storage is unavailable the Studio works the same, it just starts empty after a reload.
@@ -159,6 +159,9 @@ export default function StudioPage() {
   const [S, setS] = useState<Studio>(firstStudio);
   const [loaded, setLoaded] = useState(false);
   const [drag, setDrag] = useState(false);
+  /** which product's playground is open: Tvarita (predictions) or Anvayah (table structure from a PDF) */
+  const [section, setSection] = useState<'tvarita' | 'anvayah'>('tvarita');
+  const anv = useAnvayah(explain);
   const [now, setNow] = useState(() => Date.now());
   const files = useRef<Record<string, File | null>>({}); // the file chosen in each project (this session only)
   const pdfs = useRef<Record<string, PdfView | null>>({}); // the opened PDF of each project (this session only)
@@ -270,7 +273,7 @@ export default function StudioPage() {
       return { ...s, seq: n, order: [...s.order, id], active: id, proj: { ...s.proj, [id]: blank(id, 'Project ' + n) } };
     });
   };
-  const switchTo = (id: string) => { setDrag(false); setS((s) => (s.proj[id] ? { ...s, active: id } : s)); };
+  const switchTo = (id: string) => { setDrag(false); setSection('tvarita'); setS((s) => (s.proj[id] ? { ...s, active: id } : s)); };
 
   // ---------------------------------------------------------------- the table
   const fileRef = useRef<HTMLInputElement>(null);
@@ -619,7 +622,7 @@ export default function StudioPage() {
       <header className="st-top">
         <Link to="/" aria-label="Vallix Labs home" style={{ display: 'block', flex: 'none' }}><Logo width={88} height={34} /></Link>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 'none' }}>
-          <button type="button" className="st-btn st-light st-np" onClick={newProject} title="New project" style={{ height: 38, padding: '0 16px 0 12px', fontSize: 14, gap: 8 }}>
+          <button type="button" className="st-btn st-light st-np" onClick={() => { if (section === 'anvayah') anv.newProject(); else newProject(); }} title="New project" style={{ height: 38, padding: '0 16px 0 12px', fontSize: 14, gap: 8 }}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
             <span className="st-np-label">New project</span>
           </button>
@@ -639,12 +642,31 @@ export default function StudioPage() {
         </div>
         <ul className="st-tree" aria-labelledby="st-tv-lab">
           {S.order.map((id) => {
-            const q = S.proj[id], on = id === pid;
+            const q = S.proj[id], on = section === 'tvarita' && id === pid;
             return (
               <li key={id} className="st-leaf">
                 <button type="button" className={'st-proj' + (on ? ' st-on' : '')} aria-current={on ? 'page' : undefined} onClick={() => switchTo(id)}>
                   <span className="st-proj-text"><span className="st-proj-name">{q.name}</span><span className="st-proj-sub">{subOf(q)}</span></span>
                   {busyOf(q) && <span className="st-busy" aria-hidden="true" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="st-grp" id="st-anv-lab">
+          <AnvayahIcon />
+          <span>Anvayah</span>
+          <span className="st-count" aria-hidden="true">{anv.S.order.length}</span>
+        </div>
+        <ul className="st-tree" aria-labelledby="st-anv-lab">
+          {anv.S.order.map((id) => {
+            const q = anv.S.proj[id], on = section === 'anvayah' && id === anv.cur.id;
+            return (
+              <li key={id} className="st-leaf">
+                <button type="button" className={'st-proj' + (on ? ' st-on' : '')} aria-current={on ? 'page' : undefined} onClick={() => { setSection('anvayah'); anv.switchTo(id); }}>
+                  <span className="st-proj-text"><span className="st-proj-name">{q.name}</span><span className="st-proj-sub">{anv.sub(q)}</span></span>
+                  {anv.busy(q) && <span className="st-busy" aria-hidden="true" />}
                 </button>
               </li>
             );
@@ -672,6 +694,7 @@ export default function StudioPage() {
         </div>
       </nav>
 
+      {section === 'anvayah' ? <AnvayahMain a={anv} /> : (
       <main className="st-work">
         {/* ------------------------------------------------ the open project's table */}
         <section className="st-data" aria-label={cur.name + ' table'}>
@@ -734,25 +757,7 @@ export default function StudioPage() {
                 {cur.parse === 'loading' && (
                   <div className="st-rawmsg" role="status"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}><Dots /><span>Loading the table, its bake and its predictions…</span></span></div>
                 )}
-                {cur.raw && (cur.parse !== 'done' || cur.reveal) && (
-                  <div className="st-raw" role="region" aria-label={'Raw view of ' + file.name}>
-                    {cur.raw.kind === 'loading' && <div className="st-rawmsg" role="status"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}><Dots /><span>Opening the file…</span></span></div>}
-                    {cur.raw.kind === 'text' && (
-                      <div className={'st-rawtext st-dull' + (cur.raw.wrap ? ' st-wrap' : '')}>
-                        {cur.raw.lines.map((l, i) => <div key={i} className="st-ln"><span className="st-lno">{i + 1}</span><span className="st-ltx">{l === '' ? ' ' : l}</span></div>)}
-                      </div>
-                    )}
-                    {cur.raw.kind === 'pdf' && (
-                      <div className="st-pages st-dull"><img className="st-page" src={cur.raw.src} width={cur.raw.w} height={cur.raw.h} alt={`Page ${cur.raw.page} of ${file.name}`} /></div>
-                    )}
-                    {cur.raw.kind === 'none' && (
-                      <div className="st-rawmsg"><div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, maxWidth: '42ch' }}>
-                        <span style={{ display: 'grid', placeItems: 'center', width: 64, height: 64, border: '1.5px dashed #b9b5ae', fontSize: 13, textTransform: 'uppercase', color: '#6c6963' }} className="st-mono">{file.ext}</span>
-                        <span>{cur.raw.note}</span>
-                      </div></div>
-                    )}
-                  </div>
-                )}
+                {cur.raw && (cur.parse !== 'done' || cur.reveal) && <RawView raw={cur.raw} name={file.name} ext={file.ext} />}
                 {cur.parse === 'done' && table && view && (
                   <div ref={tblRef} className="st-tbl" style={{ clipPath: cur.reveal ? 'inset(0 0 0 100%)' : 'none' }}>
                   <div key={'grid-' + pid} ref={gridRef} className="st-grid" role="table" aria-label={'Preview of ' + table.name} aria-rowcount={table.nRows + 1}>
@@ -928,6 +933,7 @@ export default function StudioPage() {
           </div>
         </section>
       </main>
+      )}
     </div>
   );
 }
