@@ -24,19 +24,17 @@ const CSS = `
 .vxb [hidden]{display:none !important}
 .vxb .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .vxb .intro{max-width:880px;margin:26px 0 22px;font-size:16px;line-height:1.55;color:#6d6a64}
-.vxb .card{background:#f8f7f4;border:1px solid #dedbd4;padding:20px clamp(14px,2vw,24px) 22px;margin:0 0 22px;min-width:0}
-.vxb .card h3{margin:0 0 4px;font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.3}
+.vxb .card{margin:0 0 clamp(40px,5vw,64px);min-width:0}
+.vxb .card h3{margin:0 0 16px;font-size:clamp(19px,1.6vw,22px);font-weight:600;letter-spacing:-.01em;line-height:1.3}
 .vxb .card .note{margin:0 0 14px;font-size:14px;line-height:1.5;color:#6d6a64;max-width:920px}
-.vxb .card .small{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:#6d6a64}
 .vxb .inrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;margin:0 0 16px}
 .vxb .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 32px;margin:0 0 18px;align-items:start}
 @media(max-width:1000px){.vxb .two{grid-template-columns:minmax(0,1fr)}}
 .vxb .pick{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;margin:0 0 14px;font-size:13.5px;color:#3e3c38}
-.vxb .pick > span{align-self:center;max-width:300px}
 .vxb .loading{padding:40px 0;text-align:center;color:#6d6a64;font-size:14.5px}
 /* ---- the selections: one row of dropdowns per slide (pinned with the tabs by the page) ---- */
 .vxb .bx-ctrls{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:10px 16px;width:100%}
-.vxb .bx-dd{display:flex;flex-direction:column;gap:4px;min-width:0;flex:none}
+.vxb .bx-dd{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;flex:none}
 .vxb .bx-dd .lab{font-weight:600;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#6d6a64;padding-left:15px}
 .vxb .bx-dd-btn{display:inline-flex;align-items:center;gap:12px;font-family:'Source Sans 3',system-ui,sans-serif;font-size:14.5px;font-weight:500;line-height:1.2;color:#141414;
   background:#f6f5f2;border:1px solid #d6d4ce;border-radius:999px;padding:8px 14px 8px 15px;cursor:pointer;white-space:nowrap;max-width:min(320px,80vw);transition:border-color .2s,background-color .2s}
@@ -241,7 +239,7 @@ export function mountBenchmarks(host, data, opt = {}) {
   /* ================= drawing: each draw replaces its slide's body and charts ================= */
   const charts = [[], [], []];
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const card = (title, note) => { const c = el('div', 'card'); c.appendChild(el('h3', '', title)); if (note) c.appendChild(el('p', 'note', note)); return c; };
+  const card = (title, msg) => { const c = el('div', 'card'); c.appendChild(el('h3', '', title)); if (msg) c.appendChild(el('p', 'note', msg)); return c; };   // msg: only for “no results”
   const mountChart = (p, fn, host2, spec) => { const c = fn(host2, spec); charts[p].push(c); return c; };
   function reset(p) { charts[p].forEach((c) => c.destroy()); charts[p] = []; const b = slides[p].querySelector('[data-r="body"]'); b.replaceChildren(); return b; }
   const lineSeries = (cells, models, metric, tips) => models.map((mo) => ({ id: mo, label: nm(mo), ours: mo === V,
@@ -256,7 +254,7 @@ export function mountBenchmarks(host, data, opt = {}) {
     const n = (i) => pl[i].size;
     // Elo by context (graph view)
     if (S.view === 'graph') {
-      const c1 = card('Elo by context', `${S.field === 'all' ? 'Random forest = 1,000 (the TabArena convention).' : '1,000 = the average model in this field.'} Each grey line is one other model; hover a line to see which. Points on valli’s line show its 95% interval and place.`);
+      const c1 = card('Elo by context');
       const h1 = el('div'); c1.appendChild(h1); body.appendChild(c1);
       mountChart(0, lineByContext, h1, {
         xs: MS, xLabel: 'labelled rows (context)', yLabel: 'Elo', fmt: (v) => fmt('elo', v), others: 'every other model in the field',
@@ -265,8 +263,7 @@ export function mountBenchmarks(host, data, opt = {}) {
       return;
     }
     // the leaderboard table (table view)
-    const c2 = card(`Leaderboard: ${label(SCOPES, S.scope)} · ${label(TASKS, S.task)} · ${label(FIELDS, S.field)}`,
-      'Click a column header to sort by it. Hover a cell for Elo, its 95% interval and the average rank. “–” = the model is not in this field at that context (it scored under 95% of the splits, or it cannot run there).');
+    const c2 = card(`Leaderboard: ${label(SCOPES, S.scope)} · ${label(TASKS, S.task)} · ${label(FIELDS, S.field)}`);
     const h2 = el('div'); c2.appendChild(h2); body.appendChild(c2);
     const show = S.show;
     mountChart(0, sortTable, h2, {
@@ -287,12 +284,12 @@ export function mountBenchmarks(host, data, opt = {}) {
 
   /* ---------- Accuracy and Calibration: the task chosen in their Task dropdown ---------- */
   const tasksShown = () => [S.ctask];
-  function metricSection(p, body, task, metrics, title, noteText, kind) {
+  function metricSection(p, body, task, metrics, title, kind) {
     const c = cellAll(S.scope, task, S.field, S.m);
     if (!c) { body.appendChild(card(title, 'No results for this benchmark, task and context.')); return null; }
     const sid = `${kind}:${task}`, metric = metrics.includes(S.metric[sid]) ? S.metric[sid] : metrics[0];
     const pl = places(c);
-    const sec = card(`${title} · ${S.m} labelled rows · ${c.nTables} tables · ${pl.size} models`, noteText);
+    const sec = card(`${title} · ${S.m} labelled rows · ${c.nTables} tables · ${pl.size} models`);
     body.appendChild(sec);
     if (S.view === 'graph') {
       const row = el('div', 'inrow');
@@ -303,7 +300,6 @@ export function mountBenchmarks(host, data, opt = {}) {
       two.append(left, right); sec.appendChild(two);
       // dots, best first, with 95% intervals; the axis spans the data
       const dots = el('div'); left.appendChild(dots);
-      left.appendChild(el('p', 'small', 'Dots sorted best first; line = 95% interval (tables resampled). The axis does not start at zero.'));
       const rows = [...c.models.keys()].filter((mo) => c.models.get(mo)[metric]).map((mo) => ({ id: mo, label: nm(mo), ours: mo === V, ...c.models.get(mo)[metric] }))
         .sort((a, b) => sortKey(metric, a.v) - sortKey(metric, b.v));
       mountChart(p, dotInterval, dots, { metric: MET[metric][0], better: betterOf(metric), fmt: (v) => fmt(metric, v),
@@ -313,7 +309,7 @@ export function mountBenchmarks(host, data, opt = {}) {
       const cells = MS.map((m) => cellAll(S.scope, task, S.field, m));
       const models = [...new Set(cells.flatMap((x) => (x ? [...x.models.keys()] : [])))];
       const line = el('div'); right.appendChild(line);
-      mountChart(p, lineByContext, line, { xs: MS, xLabel: 'labelled rows (context)', yLabel: MET[metric][0], fmt: (v) => fmt(metric, v), others: 'every other model (hover a line)', height: 320,
+      mountChart(p, lineByContext, line, { xs: MS, xLabel: 'labelled rows (context)', yLabel: MET[metric][0], fmt: (v) => fmt(metric, v), others: 'every other model', height: 320,
         series: lineSeries(cells, models, metric) });
       return c;
     }
@@ -332,30 +328,20 @@ export function mountBenchmarks(host, data, opt = {}) {
         } };
       }),
     });
-    sec.appendChild(el('p', 'small', 'Click a header to sort; bold = best in the column. Place = by average rank (as on the leaderboard).'));
     return c;
   }
   function drawAccuracy() {
     const body = reset(1);
-    for (const t of tasksShown()) {
-      const note = t === 'classification'
-        ? 'ROC-AUC is the headline: it is not fooled by tables where one class dominates. ' + (S.scope === 'business' ? 'The business classification tables are 84–95% one class, so plain accuracy is close to the majority rate for every model.' : '')
-        : 'R² and the errors are scaled by each target’s standard deviation, so tables can be averaged.';
-      metricSection(1, body, t, ACC[t], t === 'classification' ? 'Classification accuracy' : 'Regression accuracy', note, 'acc');
-    }
+    for (const t of tasksShown()) metricSection(1, body, t, ACC[t], t === 'classification' ? 'Classification accuracy' : 'Regression accuracy', 'acc');
   }
 
   let CALD = null, calLoading = false;
   function drawCalibration() {
     const body = reset(2);
     for (const t of tasksShown()) {
-      const note = t === 'classification'
-        ? 'ECE = expected calibration error: the gap between confidence and accuracy, averaged over bins. Brier score = mean squared error of the predicted probabilities. Both lower is better.'
-        : 'Quantile calibration error = average gap between nominal and observed quantile levels (lower is better). 90% interval coverage = share of true values inside the predicted 90% interval (best = 0.90).';
-      const c = metricSection(2, body, t, CAL[t], t === 'classification' ? 'Classification calibration' : 'Regression calibration', note, 'cal');
+      const c = metricSection(2, body, t, CAL[t], t === 'classification' ? 'Classification calibration' : 'Regression calibration', 'cal');
       if (S.view !== 'graph') continue;
-      const cc = card(`${t === 'classification' ? 'Reliability curves' : 'Quantile calibration curves'} · ${S.m} labelled rows`,
-        `${t === 'classification' ? 'Predictions pooled over the benchmark’s tables and splits, in 15 confidence bins; empty bins skipped. Hover a point for the share of predictions in its bin.' : '9 quantile levels, pooled over the benchmark’s tables and splits.'} The curves use each model’s own scored splits.`);
+      const cc = card(`${t === 'classification' ? 'Reliability curves' : 'Quantile calibration curves'} · ${S.m} labelled rows`);
       body.appendChild(cc);
       if (!c) continue;
       if (!CALD) {
@@ -369,7 +355,6 @@ export function mountBenchmarks(host, data, opt = {}) {
       for (let i = 0; i < 3; i++) if (!picks[i] || !c.models.has(picks[i])) picks[i] = others[i];
       S.picks[t] = picks;
       const row = el('div', 'pick');
-      row.appendChild(el('span', '', 'valli compared with (default: the 3 best others by place here):'));
       picks.forEach((mo, i) => { if (mo) row.appendChild(cardDropdown(`Model ${i + 1}`, others.map((o) => [o, nm(o)]), others.indexOf(mo), (o) => { S.picks[t][i] = o; draw(2); }, THEME.series[i])); });
       cc.appendChild(row);
       const h = el('div'); cc.appendChild(h);

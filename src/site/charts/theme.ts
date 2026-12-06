@@ -7,13 +7,14 @@
  *   other    every other model: one grey, so valli is the only colour unless a chart names comparators
  *   series   comparators named in a chart (at most three), in this fixed order; checked with the dataviz palette
  *            validator together with `ours` (light, surface #f8f7f4, all pairs: CVD ΔE ≥ 9.7, normal-vision ΔE ≥ 18,
- *            contrast ≥ 3:1; `ours` is below the chroma floor, hence the second cue)
+ *            contrast ≥ 3:1 on #f8f7f4, the same on the #f6f5f2 page; `ours` is below the chroma floor, hence the second cue)
  *   better / worse   the two poles of a diverging chart (valli ahead / behind), grey in between
  *   heat     one-hue sequential ramp, best = dark green, worst = pale green; cell text dark or light by the cell's brightness
  * The site has no dark mode, so there is no dark set.
  */
 export const THEME = {
-  paper: '#f6f5f2', panel: '#f8f7f4', ink: '#141414', ink2: '#3e3c38', mid: '#6d6a64', faint: '#aaa69e',
+  // panel = the charts' own surface: the site's background, as the charts sit on it without boxes
+  paper: '#f6f5f2', panel: '#f6f5f2', ink: '#141414', ink2: '#3e3c38', mid: '#6d6a64', faint: '#aaa69e',
   rule: '#dedbd4', grid: '#e8e6e0',
   ours: '#2e5c36', oursBg: 'rgba(46,92,54,.07)', other: '#b9b6ad', otherDark: '#8f8b84',
   series: ['#2d6fb7', '#cf7129', '#b0447e'],
