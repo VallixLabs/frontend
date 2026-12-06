@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 
 import { studioApi, type ParsedLayout } from './api';
 import { openPdf, type PdfView, type Raw } from './raw';
-import { Arrow, RawView } from './ui';
+import { Arrow, Dots, RawView } from './ui';
 
 type AFile = { name: string; size: number };
 export type AProject = {
@@ -193,11 +193,15 @@ export function AnvayahMain({ a }: { a: AnvayahApi }) {
     return () => { live = false; clip.cancel(); move.cancel(); };
   }, [cur.reveal, cur.parse, id, patch]);
 
-  const note =
-    cur.parse === 'done' && layout ? `Read by Anvayah · page ${layout.page} · ${num(layout.n_rows)} rows × ${layout.n_cols} columns · ${num(layout.cells.length)} cells`
-    : !cur.raw || cur.raw.kind === 'loading' ? 'Opening ' + (file ? file.name : 'the file') + '…'
-    : cur.raw.kind === 'pdf' ? `Page ${cur.raw.page} of ${cur.raw.total} · Anvayah reads the whole page as one table`
+  const rawNote =
+    !cur.raw || cur.raw.kind === 'loading' ? 'Opening ' + (file ? file.name : 'the file') + '…'
+    : cur.raw.kind === 'pdf' ? `Page ${cur.raw.page} of ${cur.raw.total}`
     : 'No raw view for this file';
+  const tableNote =
+    cur.parse === 'done' && layout ? `${num(layout.n_rows)} rows × ${layout.n_cols} columns · ${num(layout.cells.length)} cells`
+    : parsing ? 'Reading…'
+    : cur.parse === 'failed' ? 'Not read'
+    : 'Anvayah reads the whole page as one table';
   const meta = !file ? 'Drop a PDF below'
     : size(file.size) + (total ? ` · ${total} page${total === 1 ? '' : 's'}` : '') + (cur.parse === 'done' ? '' : ' · not parsed yet');
 
@@ -244,30 +248,47 @@ export function AnvayahMain({ a }: { a: AnvayahApi }) {
         )}
 
         {file && (
-          <div className="st-stage">
-            <div className="st-stagebar">
-              <span className={'st-tag ' + (cur.parse === 'done' ? 'st-tag-tbl' : 'st-tag-raw')}>{cur.parse === 'done' ? 'Table' : 'Raw file'}</span>
-              <span className="st-stagenote" title={note}>{note}</span>
+          <div className={'st-split' + (cur.parse === 'done' ? ' st-split-done' : '')}>
+            <div className="st-pane">
+              <div className="st-stagebar">
+                <span className="st-tag st-tag-raw">Raw file</span>
+                <span className="st-stagenote" title={rawNote}>{rawNote}</span>
+              </div>
+              <div className="st-stagebody">
+                {cur.raw && <RawView raw={cur.raw} name={file.name} ext="pdf" />}
+              </div>
             </div>
-            <div ref={stageRef} className="st-stagebody">
-              {cur.raw && (cur.parse !== 'done' || cur.reveal) && <RawView raw={cur.raw} name={file.name} ext="pdf" />}
-              {cur.parse === 'done' && layout && (
-                <div ref={tblRef} className="st-tbl" style={{ clipPath: cur.reveal ? 'inset(0 0 0 100%)' : 'none' }}>
-                  <LayoutTable layout={layout} />
-                </div>
-              )}
-              {cur.parse === 'failed' && (
-                <div className="st-failwrap">
-                  <div role="alert" className="st-fail">
-                    <span>{cur.parseMsg}</span>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      <button type="button" className="st-btn st-dark" onClick={() => patch(id, { parse: 'idle', parseMsg: '' })} style={{ height: 38, fontSize: 13.5 }}>Back to the file</button>
-                      <button type="button" className="st-btn st-light" onClick={() => fileRef.current?.click()} style={{ height: 38, fontSize: 13.5 }}>Choose another file</button>
+            <div className="st-pane">
+              <div className="st-stagebar">
+                <span className={'st-tag ' + (cur.parse === 'done' ? 'st-tag-tbl' : 'st-tag-raw')}>Table</span>
+                <span className="st-stagenote" title={tableNote}>{tableNote}</span>
+              </div>
+              <div ref={stageRef} className="st-stagebody">
+                {(cur.parse !== 'done' || cur.reveal) && cur.parse !== 'failed' && (
+                  <div className="st-rawmsg" role="status">
+                    {parsing
+                      ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}><Dots /><span>Anvayah is reading the page…</span></span>
+                      : <span>The table Anvayah reads from this page appears here.</span>}
+                  </div>
+                )}
+                {cur.parse === 'done' && layout && (
+                  <div ref={tblRef} className="st-tbl" style={{ clipPath: cur.reveal ? 'inset(0 0 0 100%)' : 'none' }}>
+                    <LayoutTable layout={layout} />
+                  </div>
+                )}
+                {cur.parse === 'failed' && (
+                  <div className="st-failwrap">
+                    <div role="alert" className="st-fail">
+                      <span>{cur.parseMsg}</span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        <button type="button" className="st-btn st-dark" onClick={() => patch(id, { parse: 'idle', parseMsg: '' })} style={{ height: 38, fontSize: 13.5 }}>Try again</button>
+                        <button type="button" className="st-btn st-light" onClick={() => fileRef.current?.click()} style={{ height: 38, fontSize: 13.5 }}>Choose another file</button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
-              <div ref={sweepRef} className="st-sweep" aria-hidden="true"><span className="st-sweep-tag">Anvayah</span></div>
+                )}
+                <div ref={sweepRef} className="st-sweep" aria-hidden="true"><span className="st-sweep-tag">Anvayah</span></div>
+              </div>
             </div>
           </div>
         )}
