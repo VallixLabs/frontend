@@ -6,6 +6,7 @@ import type { Vine } from '../site/fx/vine-art.js';
 import { Logo } from '../site/Logo';
 import { usePageMeta } from '../site/seo';
 import { bakeState, PREDICT_MODELS, studioApi, type BakeState, type ModelKey, type Prediction, type PredictModel, type Result, type RowPage, type Run } from './api';
+import { openPdf, rawText, type PdfView, type Raw } from './raw';
 import { ACCEPT, csvName, isMissing, readTable, sampleTable, tableFromPdf, tableFromRun, TableReadError, toCsv, type Table } from './table';
 import './studio.css';
 
@@ -40,6 +41,10 @@ type Project = {
   parse: 'idle' | 'parsing' | 'loading' | 'failed' | 'done'; parseMsg: string;
   /** the PDF page Anvayah reads (1-based); only used for a PDF */
   page: number;
+  /** the file as it is, shown (dulled) until Anvayah has read it; null for a table loaded back from the server */
+  raw: Raw | null;
+  /** the parsed table is sweeping in over the raw file */
+  reveal: boolean;
   table: Table | null;
   /** the run this project's table is on; set as soon as it is known (before `run` arrives, when loading back) */
   runId: string | null;
@@ -53,6 +58,8 @@ type Project = {
 type Studio = { order: string[]; active: string; seq: number; proj: Record<string, Project> };
 
 const POLL_MS = 5000;
+/** The shortest time "Anvayah is reading…" is shown. */
+const MIN_READ_MS = 900;
 const SHOW_ROWS = 200;
 /** The widest a column of the table preview gets, px; content beyond it wraps. */
 const COL_MAX = 280;
@@ -60,7 +67,7 @@ const VINE = 'M4 30C40 18 70 38 110 26S180 16 220 28S300 36 336 22';
 const GONE = 'This project’s table is no longer on the server. Vallix keeps your 20 latest tables, and none after a restart. Add it again.';
 
 const blank = (id: string, name: string): Project => ({
-  id, name, file: null, pickErr: '', parse: 'idle', parseMsg: '', page: 1, table: null, runId: null, run: null, upload: { kind: 'idle' },
+  id, name, file: null, pickErr: '', parse: 'idle', parseMsg: '', page: 1, raw: null, reveal: false, table: null, runId: null, run: null, upload: { kind: 'idle' },
   target: '', syncing: false, targetErr: '', model: 'valli', bake: { kind: 'idle' }, bakeTarget: '', bakeT0: 0, pred: { kind: 'idle' },
 });
 const firstStudio = (): Studio => ({ order: ['p1'], active: 'p1', seq: 1, proj: { p1: blank('p1', 'Project 1') } });
@@ -154,6 +161,7 @@ export default function StudioPage() {
   const [drag, setDrag] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const files = useRef<Record<string, File | null>>({}); // the file chosen in each project (this session only)
+  const pdfs = useRef<Record<string, PdfView | null>>({}); // the opened PDF of each project (this session only)
   const gens = useRef<Record<string, number>>({});       // bumped when a project's table is replaced: late answers are dropped
   const polls = useRef<Record<string, number>>({});      // a running bake's status poll, per project
   const genOf = (pid: string) => gens.current[pid] ?? 0;
@@ -270,8 +278,10 @@ export default function StudioPage() {
   const reset = (id: string, fields: Partial<Project>) => {
     gens.current[id] = genOf(id) + 1;
     stopPoll(id);
+    pdfs.current[id]?.destroy();
+    pdfs.current[id] = null;
     patch(id, {
-      parse: 'idle', parseMsg: '', table: null, runId: null, run: null, upload: { kind: 'idle' }, target: '', syncing: false, targetErr: '',
+      parse: 'idle', parseMsg: '', raw: null, reveal: false, table: null, runId: null, run: null, upload: { kind: 'idle' }, target: '', syncing: false, targetErr: '',
       bake: { kind: 'idle' }, bakeTarget: '', bakeT0: 0, pred: { kind: 'idle' }, ...fields,
     });
   };
@@ -287,8 +297,9 @@ export default function StudioPage() {
     }
   };
 
-  const shown = (id: string, t: Table) => {
-    patch(id, { parse: 'done', table: t, target: t.columns[t.columns.length - 1].name });
+  /** `sweep`: the table comes in over the raw file (a table read from a file; not the sample, which has none). */
+  const shown = (id: string, t: Table, sweep = false) => {
+    patch(id, { parse: 'done', table: t, reveal: sweep, target: t.columns[t.columns.length - 1].name });
     void sendTable(id, t);
   };
 
@@ -298,7 +309,30 @@ export default function StudioPage() {
     const ext = (f.name.split('.').pop() || '').toLowerCase();
     if (!ACCEPT.includes(ext)) { patch(pid, { pickErr: 'That file type isn’t supported. Use CSV, JSON, Excel, a spreadsheet or PDF.' }); return; }
     files.current[pid] = f;
-    reset(pid, { file: { name: f.name, size: f.size, ext, sample: false }, pickErr: '', page: 1 });
+    reset(pid, { file: { name: f.name, size: f.size, ext, sample: false }, pickErr: '', page: 1, raw: { kind: 'loading' } });
+    // the file as it is, before Anvayah reads it
+    const live = () => files.current[pid] === f;
+    const none = (note: string): Raw => ({ kind: 'none', note });
+    const shownRaw = (raw: Raw) => { if (live()) patch(pid, { raw }); };
+    if (ext === 'pdf') {
+      openPdf(f).then(async (v) => {
+        if (!live()) { v.destroy(); return; }
+        pdfs.current[pid] = v;
+        shownRaw(await v.render(1));
+      }).catch(() => shownRaw(none('This PDF couldn’t be opened for a raw view here. Anvayah may still be able to read it.')));
+    } else if (['csv', 'tsv', 'json'].includes(ext)) {
+      rawText(f, ext === 'json').then(shownRaw).catch(() => shownRaw(none('This file couldn’t be opened for a raw view here.')));
+    } else {
+      shownRaw(none('A raw view of .' + ext + ' files isn’t available.'));
+    }
+  };
+
+  /** Show another page of the open PDF (the page Anvayah will read), keeping the old one until the new one is drawn. */
+  const choosePage = (n: number) => {
+    const id = pid, f = files.current[id], v = pdfs.current[id], total = v?.total ?? 100000;
+    const page = Math.min(total, Math.max(1, Math.floor(n) || 1));
+    patch(id, { page });
+    if (v && f) v.render(page).then((raw) => { if (files.current[id] === f) patch(id, { raw }); }).catch(() => {});
   };
 
   const preview = async () => {
@@ -306,10 +340,13 @@ export default function StudioPage() {
     if (!f) return;
     const g = genOf(id);
     patch(id, { parse: 'parsing' });
+    const t0 = performance.now();
     try {
       const isPdf = cur.file?.ext === 'pdf';
       const t = isPdf ? tableFromPdf(await studioApi.parsePdf(f, cur.page), f.size) : await readTable(f);
-      if (g === genOf(id)) shown(id, t);
+      // a quick read still gets its moment, so the scan is seen starting from the raw file
+      await new Promise((r) => setTimeout(r, Math.max(0, MIN_READ_MS - (performance.now() - t0))));
+      if (g === genOf(id)) shown(id, t, true);
     } catch (e) {
       if (g !== genOf(id)) return;
       if (cur.file?.ext === 'pdf') { patch(id, { parse: 'failed', parseMsg: 'Anvayah couldn’t read this page. ' + explain(e) }); return; }
@@ -454,6 +491,29 @@ export default function StudioPage() {
 
   // predictions not seen yet: bring the new columns and the summary into view
   const gridRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const tblRef = useRef<HTMLDivElement>(null);
+  const sweepRef = useRef<HTMLDivElement>(null);
+
+  // The table is ready: sweep it in over the raw file, right to left. The green bar travels the stage while the
+  // table is uncovered behind it; both run on the Web Animations API and are cancelled if the project changes.
+  useEffect(() => {
+    if (!cur.reveal || cur.parse !== 'done') return;
+    const tb = tblRef.current, bar = sweepRef.current, body = stageRef.current;
+    if (!tb || !bar || !body || !tb.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { patch(pid, { reveal: false }); return; }
+    const W = body.clientWidth;
+    const timing: KeyframeAnimationOptions = { duration: 1700, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' };
+    const clip = tb.animate([{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0%)' }], timing);
+    const move = bar.animate([{ transform: `translateX(${W}px)`, opacity: 1 }, { transform: 'translateX(0px)', opacity: 1 }], timing);
+    let live = true;
+    clip.finished.then(() => {
+      if (!live) return;
+      bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: 'ease-out', fill: 'forwards' });
+      patch(pid, { reveal: false });
+      requestAnimationFrame(() => clip.cancel());
+    }).catch(() => {});
+    return () => { live = false; clip.cancel(); move.cancel(); };
+  }, [cur.reveal, cur.parse, pid, patch]);
   const predBoxRef = useRef<HTMLDivElement>(null);
   const seen = useRef(new WeakSet<object>());
   useEffect(() => {
@@ -510,9 +570,18 @@ export default function StudioPage() {
   const pct = Math.floor(bakeP * 100);
   const otherText = other ? `${other.name} is ${other.pred.kind === 'running' ? 'predicting' : 'starting a bake'}. Vallix runs one of these at a time for you, so this one waits until it’s done.` : '';
 
+  const stageNote = (() => {
+    const raw = cur.raw;
+    if (cur.parse === 'done' && table) return 'Read by Anvayah · ' + num(table.nRows) + ' rows · ' + table.columns.length + ' columns';
+    if (cur.parse === 'loading') return 'Loading…';
+    if (!raw || raw.kind === 'loading') return 'Opening ' + (file ? file.name : 'the file') + '…';
+    if (raw.kind === 'text') return raw.total != null && raw.total > raw.shown ? 'First ' + num(raw.shown) + ' of ' + num(raw.total) + ' lines' : num(raw.shown) + ' lines';
+    if (raw.kind === 'pdf') return 'Page ' + raw.page + ' of ' + raw.total + ' · Anvayah reads the whole page as one table';
+    return 'No raw view for this file';
+  })();
   const headMeta = table
     ? [`${num(table.nRows)} rows`, `${table.columns.length} columns`, table.bytes != null ? size(table.bytes) : '', `${nNum} numeric, ${table.columns.length - nNum} text`].filter(Boolean).join(' · ')
-    : file ? (file.sample ? 'Sample table · ' : '') + size(file.size) + (cur.parse === 'loading' ? ' · loading' : ' · not previewed yet')
+    : file ? (file.sample ? 'Sample table · ' : '') + size(file.size) + (cur.parse === 'loading' ? ' · loading' : ' · not parsed yet')
     : `${cur.name} · drop a table below, or try the sample`;
 
   const showBakeBox = !!chosen.needsBake && (bake.kind === 'idle' || bake.kind === 'failed');
@@ -524,7 +593,7 @@ export default function StudioPage() {
 
   const hint = (() => {
     if (pred.kind === 'running' || P || showBakeBox) return '';
-    if (!table) return cur.parse === 'loading' ? '' : file ? 'Preview the table, then pick the column to predict.' : 'Add a table on the left, then pick the column to predict.';
+    if (!table) return cur.parse === 'loading' ? '' : file ? 'Parse the table with Anvayah, then pick the column to predict.' : 'Add a table on the left, then pick the column to predict.';
     if (upload.kind !== 'idle' || !run || failing.length) return '';
     if (syncing) return 'Updating the column to predict…';
     if (baking) return chosen.needsBake ? '' : 'Predictions in this project wait until the bake is done. You can work in other projects meanwhile.';
@@ -641,101 +710,119 @@ export default function StudioPage() {
             </div>
           )}
 
-          {file && cur.parse !== 'done' && (
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px 24px', border: '1.5px dashed #cfccc5' }}>
-              <div style={{ width: 'min(460px, 100%)', display: 'flex', flexDirection: 'column', gap: 18 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'center' }}>
-                  <div style={{ fontSize: 24, lineHeight: 1.15, fontWeight: 500, letterSpacing: '-0.02em', overflowWrap: 'anywhere' }}>{(cur.parse === 'loading' ? 'Loading ' : 'Preview ') + file.name}</div>
-                  <div style={{ fontSize: 15, lineHeight: 1.5, color: '#5d5a54' }}>{cur.parse === 'loading' ? 'Bringing this project back from Vallix.' : 'Check the table before you predict.'}</div>
-                </div>
-
-                {cur.parse === 'idle' && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10 }}>
-                    <div style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <span id="st-pm-lab" className="st-lab">Preview model</span>
-                      <Dropdown id="pm" labelId="st-pm-lab" value="anvayah" onPick={() => {}}
-                        options={[{ key: 'anvayah', label: 'Anvayah', note: 'CSV, TSV, JSON and PDF; Excel and spreadsheets soon' }]} />
-                    </div>
-                    {file.ext === 'pdf' && (
-                      <div style={{ flex: '0 0 96px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <label htmlFor="st-page" className="st-lab">Page</label>
-                        <input id="st-page" type="number" min={1} max={100000} step={1} value={cur.page} inputMode="numeric"
-                          onChange={(e) => patch(pid, { page: Math.min(100000, Math.max(1, Math.floor(Number(e.target.value)) || 1)) })}
-                          style={{ height: 48, padding: '0 12px', border: '1.5px solid #141414', background: '#f6f5f2', font: 'inherit', fontSize: 15 }} />
+          {file && (
+            <div className="st-stage">
+              <div className="st-stagebar">
+                <span className={'st-tag ' + (cur.parse === 'done' ? 'st-tag-tbl' : 'st-tag-raw')}>{cur.parse === 'done' ? 'Table' : 'Raw file'}</span>
+                <span className="st-stagenote" title={stageNote}>{stageNote}</span>
+                {cur.parse !== 'done' && cur.parse !== 'loading' && (<>
+                  {file.ext === 'pdf' && (
+                    <label className="st-pagebox">
+                      <span className="st-lab">Page</span>
+                      <input className="st-pageinput" type="number" min={1} max={cur.raw?.kind === 'pdf' ? cur.raw.total : 100000} step={1} inputMode="numeric"
+                        value={cur.page} disabled={cur.parse === 'parsing'} onChange={(e) => choosePage(Number(e.target.value))} />
+                    </label>
+                  )}
+                  <button type="button" className={'st-btn st-dark st-anv' + (cur.parse === 'parsing' ? ' st-anv-busy' : '')} onClick={preview}
+                    disabled={cur.parse === 'parsing'} aria-busy={cur.parse === 'parsing'}>
+                    <span>{cur.parse === 'parsing' ? 'Anvayah is reading…' : 'Parse table using Anvayah'}</span>
+                    {cur.parse === 'parsing' ? <span className="st-dots st-dots-light" aria-hidden="true"><i /><i /><i /></span> : <Arrow />}
+                  </button>
+                </>)}
+              </div>
+              <div ref={stageRef} className="st-stagebody">
+                {cur.parse === 'loading' && (
+                  <div className="st-rawmsg" role="status"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}><Dots /><span>Loading the table, its bake and its predictions…</span></span></div>
+                )}
+                {cur.raw && (cur.parse !== 'done' || cur.reveal) && (
+                  <div className="st-raw" role="region" aria-label={'Raw view of ' + file.name}>
+                    {cur.raw.kind === 'loading' && <div className="st-rawmsg" role="status"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}><Dots /><span>Opening the file…</span></span></div>}
+                    {cur.raw.kind === 'text' && (
+                      <div className={'st-rawtext st-dull' + (cur.raw.wrap ? ' st-wrap' : '')}>
+                        {cur.raw.lines.map((l, i) => <div key={i} className="st-ln"><span className="st-lno">{i + 1}</span><span className="st-ltx">{l === '' ? ' ' : l}</span></div>)}
                       </div>
                     )}
-                    <button type="button" className="st-btn st-dark" onClick={preview} style={{ height: 48 }}><span>{file.ext === 'pdf' ? 'Parse table using Anvayah' : 'Preview table'}</span><Arrow /></button>
+                    {cur.raw.kind === 'pdf' && (
+                      <div className="st-pages st-dull"><img className="st-page" src={cur.raw.src} width={cur.raw.w} height={cur.raw.h} alt={`Page ${cur.raw.page} of ${file.name}`} /></div>
+                    )}
+                    {cur.raw.kind === 'none' && (
+                      <div className="st-rawmsg"><div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, maxWidth: '42ch' }}>
+                        <span style={{ display: 'grid', placeItems: 'center', width: 64, height: 64, border: '1.5px dashed #b9b5ae', fontSize: 13, textTransform: 'uppercase', color: '#6c6963' }} className="st-mono">{file.ext}</span>
+                        <span>{cur.raw.note}</span>
+                      </div></div>
+                    )}
                   </div>
                 )}
-                {cur.parse === 'idle' && file.ext === 'pdf' && (
-                  <div style={{ fontSize: 13.5, lineHeight: 1.5, color: '#5d5a54' }}>Anvayah reads the whole page as one table, so choose a page that holds only the table.</div>
+                {cur.parse === 'done' && table && view && (
+                  <div ref={tblRef} className="st-tbl" style={{ clipPath: cur.reveal ? 'inset(0 0 0 100%)' : 'none' }}>
+                  <div key={'grid-' + pid} ref={gridRef} className="st-grid" role="table" aria-label={'Preview of ' + table.name} aria-rowcount={table.nRows + 1}>
+                    <div className="st-table" style={{ gridTemplateColumns: view.cols }}>
+                      <div role="row" className="st-row st-thead">
+                        <div role="columnheader" className="st-rowhead" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', background: '#efeee9', fontSize: 11 }}>#</div>
+                        {table.columns.map((c, i) => (
+                          <div key={c.name} role="columnheader" className="st-colhead" style={{ background: i === view.ti ? '#e3ead9' : '#efeee9' }}>
+                            <button type="button" className="st-colbtn" onClick={() => void chooseTarget(c.name)} disabled={busy && i !== view.ti} title={i === view.ti ? c.name + ' is the column to predict' : 'Predict ' + c.name}>
+                              <span className="st-mono" style={{ flex: 'none', fontSize: 10.5, fontWeight: 500, color: '#5d5a54' }}>{c.type === 'number' ? '#' : 'Aa'}</span>
+                              <span className="st-colname">{c.name}</span>
+                              {i === view.ti && <span style={{ flex: 'none', marginLeft: 'auto', padding: '2px 6px', background: '#2e5c36', color: '#f6f5f2', fontSize: 9.5, letterSpacing: '.12em', textTransform: 'uppercase' }}>Target</span>}
+                            </button>
+                          </div>
+                        ))}
+                        {P && <>
+                          <div role="columnheader" data-pred-col className="st-colhead" style={{ background: '#2e5c36', color: '#f6f5f2' }}><span className="st-colname" style={{ fontSize: 13.5, fontWeight: 600 }}>Predicted {P.target}</span></div>
+                          <div role="columnheader" className="st-colhead" style={{ background: '#2e5c36', color: '#f6f5f2' }}><span className="st-colname" style={{ fontSize: 13.5, fontWeight: 600 }}>{isReg ? '± 95% interval' : 'Confidence'}</span></div>
+                        </>}
+                      </div>
+                      {view.rows.map((r) => (
+                        <div key={r.n} role="row" className="st-row">
+                          <div role="rowheader" className="st-rowhead">{r.n}</div>
+                          {table.columns.map((c, i) => {
+                            const v = r.cells[i] ?? '', m = isMissing(v);
+                            return <div key={i} role="cell" className="st-cell" style={{ textAlign: c.type === 'number' ? 'right' : 'left', background: i === view.ti ? '#f1f4ec' : undefined, color: m ? '#7d7a73' : '#141414' }}>{m ? '—' : v}</div>;
+                          })}
+                          {P && (r.pred ? <>
+                            <div role="cell" className="st-cell" style={{ textAlign: isReg ? 'right' : 'left', background: '#eef1ea', color: '#2e5c36', fontWeight: 600 }}>{isReg ? fmtNum(Number(r.pred.predicted)) : String(r.pred.predicted)}</div>
+                            <div role="cell" className="st-cell" style={{ background: '#eef1ea' }}>
+                              {r.pred.confidence === '' ? '—' : isReg ? '± ' + fmtNum(r.pred.confidence) : (
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, verticalAlign: 'middle' }}>
+                                  <span style={{ position: 'relative', width: 64, height: 5, background: '#dfddd7' }}><span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: Math.round(r.pred.confidence * 100) + '%', background: '#2e5c36' }} /></span>
+                                  <span>{r.pred.confidence.toFixed(2)}</span>
+                                </span>
+                              )}
+                            </div>
+                          </> : <>
+                            <div role="cell" className="st-cell" title="One of the model’s context rows" style={{ color: '#8f8b84' }}>context</div>
+                            <div role="cell" className="st-cell" />
+                          </>)}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  </div>
                 )}
-                {cur.parse === 'parsing' && <div role="status" className="st-note" style={{ fontSize: 14.5 }}><Dots /><span>{file.ext === 'pdf' ? 'Anvayah is reading the page…' : 'Reading your file…'}</span></div>}
-                {cur.parse === 'loading' && <div role="status" className="st-note" style={{ fontSize: 14.5 }}><Dots /><span>Loading the table, its bake and its predictions…</span></div>}
                 {cur.parse === 'failed' && (
-                  <div role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 16px', border: '1.5px solid #141414', background: '#f6f5f2', fontSize: 14.5, lineHeight: 1.5 }}>
-                    <span>{cur.parseMsg}</span>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {cur.runId && !run && <button type="button" className="st-btn st-dark" onClick={() => { const rid = cur.runId!; patch(pid, { parse: 'loading', parseMsg: '' }); void restore(pid, rid, file); }} style={{ height: 38, fontSize: 13.5 }}>Try again</button>}
-                      <button type="button" className="st-btn st-light" onClick={() => fileRef.current?.click()} style={{ height: 38, fontSize: 13.5 }}>Choose another file</button>
-                      <button type="button" className="st-btn st-light" onClick={sample} style={{ height: 38, fontSize: 13.5 }}>Try a sample table</button>
+                  <div className="st-failwrap">
+                    <div role="alert" className="st-fail">
+                      <span>{cur.parseMsg}</span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {cur.runId && !run && <button type="button" className="st-btn st-dark" onClick={() => { const rid = cur.runId!; patch(pid, { parse: 'loading', parseMsg: '' }); void restore(pid, rid, file); }} style={{ height: 38, fontSize: 13.5 }}>Try again</button>}
+                        {cur.raw && <button type="button" className="st-btn st-dark" onClick={() => patch(pid, { parse: 'idle', parseMsg: '' })} style={{ height: 38, fontSize: 13.5 }}>Back to the file</button>}
+                        <button type="button" className="st-btn st-light" onClick={() => fileRef.current?.click()} style={{ height: 38, fontSize: 13.5 }}>Choose another file</button>
+                        <button type="button" className="st-btn st-light" onClick={sample} style={{ height: 38, fontSize: 13.5 }}>Try a sample table</button>
+                      </div>
                     </div>
                   </div>
                 )}
+                <div ref={sweepRef} className="st-sweep" aria-hidden="true"><span className="st-sweep-tag">Anvayah</span></div>
               </div>
             </div>
           )}
 
           {file && cur.parse === 'done' && table && view && (
-            <>
-              <div key={'grid-' + pid} ref={gridRef} className="st-grid" role="table" aria-label={'Preview of ' + table.name} aria-rowcount={table.nRows + 1}>
-                <div className="st-table" style={{ gridTemplateColumns: view.cols }}>
-                  <div role="row" className="st-row st-thead">
-                    <div role="columnheader" className="st-rowhead" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', background: '#efeee9', fontSize: 11 }}>#</div>
-                    {table.columns.map((c, i) => (
-                      <div key={c.name} role="columnheader" className="st-colhead" style={{ background: i === view.ti ? '#e3ead9' : '#efeee9' }}>
-                        <button type="button" className="st-colbtn" onClick={() => void chooseTarget(c.name)} disabled={busy && i !== view.ti} title={i === view.ti ? c.name + ' is the column to predict' : 'Predict ' + c.name}>
-                          <span className="st-mono" style={{ flex: 'none', fontSize: 10.5, fontWeight: 500, color: '#5d5a54' }}>{c.type === 'number' ? '#' : 'Aa'}</span>
-                          <span className="st-colname">{c.name}</span>
-                          {i === view.ti && <span style={{ flex: 'none', marginLeft: 'auto', padding: '2px 6px', background: '#2e5c36', color: '#f6f5f2', fontSize: 9.5, letterSpacing: '.12em', textTransform: 'uppercase' }}>Target</span>}
-                        </button>
-                      </div>
-                    ))}
-                    {P && <>
-                      <div role="columnheader" data-pred-col className="st-colhead" style={{ background: '#2e5c36', color: '#f6f5f2' }}><span className="st-colname" style={{ fontSize: 13.5, fontWeight: 600 }}>Predicted {P.target}</span></div>
-                      <div role="columnheader" className="st-colhead" style={{ background: '#2e5c36', color: '#f6f5f2' }}><span className="st-colname" style={{ fontSize: 13.5, fontWeight: 600 }}>{isReg ? '± 95% interval' : 'Confidence'}</span></div>
-                    </>}
-                  </div>
-                  {view.rows.map((r) => (
-                    <div key={r.n} role="row" className="st-row">
-                      <div role="rowheader" className="st-rowhead">{r.n}</div>
-                      {table.columns.map((c, i) => {
-                        const v = r.cells[i] ?? '', m = isMissing(v);
-                        return <div key={i} role="cell" className="st-cell" style={{ textAlign: c.type === 'number' ? 'right' : 'left', background: i === view.ti ? '#f1f4ec' : undefined, color: m ? '#7d7a73' : '#141414' }}>{m ? '—' : v}</div>;
-                      })}
-                      {P && (r.pred ? <>
-                        <div role="cell" className="st-cell" style={{ textAlign: isReg ? 'right' : 'left', background: '#eef1ea', color: '#2e5c36', fontWeight: 600 }}>{isReg ? fmtNum(Number(r.pred.predicted)) : String(r.pred.predicted)}</div>
-                        <div role="cell" className="st-cell" style={{ background: '#eef1ea' }}>
-                          {r.pred.confidence === '' ? '—' : isReg ? '± ' + fmtNum(r.pred.confidence) : (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, verticalAlign: 'middle' }}>
-                              <span style={{ position: 'relative', width: 64, height: 5, background: '#dfddd7' }}><span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: Math.round(r.pred.confidence * 100) + '%', background: '#2e5c36' }} /></span>
-                              <span>{r.pred.confidence.toFixed(2)}</span>
-                            </span>
-                          )}
-                        </div>
-                      </> : <>
-                        <div role="cell" className="st-cell" title="One of the model’s context rows" style={{ color: '#8f8b84' }}>context</div>
-                        <div role="cell" className="st-cell" />
-                      </>)}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div style={{ fontSize: 13, color: '#5d5a54' }}>
+            <div style={{ fontSize: 13, color: '#5d5a54' }}>
                 {table.nRows > view.rows.length ? `Showing the first ${num(view.rows.length)} of ${num(table.nRows)} rows.` : `Showing all ${num(table.nRows)} rows.`}{' '}
                 {P ? 'Shaded rows were held out and predicted; the model used the others as context.' : 'Click a column name to predict it.'}
               </div>
-            </>
           )}
         </section>
 
