@@ -23,7 +23,7 @@ const CSS = `
 .vxb *,.vxb *::before,.vxb *::after{box-sizing:border-box}
 .vxb [hidden]{display:none !important}
 .vxb .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.vxb .intro{max-width:880px;margin:26px 0 22px;font-size:16px;line-height:1.55;color:#6d6a64}
+.vxb .bx-slide{padding-top:clamp(24px,3vw,36px)}
 .vxb .card{margin:0 0 clamp(40px,5vw,64px);min-width:0}
 .vxb .card h3{margin:0 0 16px;font-size:clamp(19px,1.6vw,22px);font-weight:600;letter-spacing:-.01em;line-height:1.3}
 .vxb .card .note{margin:0 0 14px;font-size:14px;line-height:1.5;color:#6d6a64;max-width:920px}
@@ -69,8 +69,7 @@ const CSS = `
 /* phones: the pinned dropdowns stay one row and scroll sideways, so the pinned block stays short */
 @media(max-width:700px){.vxb .bx-ctrls{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px;width:auto;gap:10px;
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
-.vxb .bx-ctrls::-webkit-scrollbar{display:none}.vxb .bx-dd-btn{font-size:14px;padding:7px 12px 7px 13px}.vxb .bx-seg button{font-size:14px;padding:4px 12px 4px 10px}.vxb .bx-dd .lab{padding-left:13px}
-.vxb .intro{margin-top:20px}}
+.vxb .bx-ctrls::-webkit-scrollbar{display:none}.vxb .bx-dd-btn{font-size:14px;padding:7px 12px 7px 13px}.vxb .bx-seg button{font-size:14px;padding:4px 12px 4px 10px}.vxb .bx-dd .lab{padding-left:13px}}
 `;
 
 /* ================= the themed dropdown list =================
@@ -127,10 +126,10 @@ export function mountBenchmarks(host, data, opt = {}) {
 
   /* ================= data and words (as results.html) ================= */
   const V = data.ours, MS = data.ms, M = data.models, nm = (id) => (M[id] || { name: id }).name, GROUP = (id) => (M[id] || {}).group || '';
-  const SCOPES = [['overall', 'Overall (3 real benchmarks)'], ['tabarena', 'TabArena'], ['scientific', 'Real scientific'], ['business', 'Real business'], ['synthetic', 'Synthetic (check)'], ['synthetic_cont', 'Synthetic, continuous targets only']];
+  // the three benchmarks the page shows (the files also hold overall and synthetic results, not shown)
+  const SCOPES = [['tabarena', 'TabArena'], ['scientific', 'Scientific'], ['business', 'Business']];
   const TASKS = [['all', 'Both tasks'], ['classification', 'Classification'], ['regression', 'Regression']];
-  const FIELDS = [['in_context', 'In-context models + valli'], ['all', 'All models']];
-  const SHOW = [['place', 'Place (1 = best, by average rank)'], ['elo', 'Elo'], ['avg_rank', 'Average rank']];
+  const SHOW = [['elo', 'Elo'], ['avg_rank', 'Average rank']];
   const MET = {
     elo: ['Elo', 1], avg_rank: ['Average rank', -1], auc: ['ROC-AUC', 1], accuracy: ['Accuracy', 1], logloss: ['Log loss', -1],
     brier: ['Brier score', -1], ece: ['ECE', -1], r2: ['R²', 1], rmse_n: ['RMSE / sd', -1], crps_n: ['CRPS / sd', -1],
@@ -170,16 +169,16 @@ export function mountBenchmarks(host, data, opt = {}) {
 
   /* ================= state, shared between the pages (as results.html) ================= */
   // task: the Leaderboard's (both tasks or one); ctask: the task Accuracy and Calibration show
-  // view: graphs or tables, on every page
-  const S = { scope: 'overall', task: 'all', ctask: 'classification', field: 'in_context', m: 32, show: 'place', view: 'graph', metric: {}, picks: {} };
+  // view: graphs or tables, on every page; field: always every model the team ran
+  const S = { scope: 'tabarena', task: 'all', ctask: 'classification', field: 'all', m: 32, show: 'elo', view: 'graph', metric: {}, picks: {} };
   const SEGS = [
-    [['view', 'View'], ['scope', 'Benchmark'], ['task', 'Task'], ['field', 'Models compared'], ['show', 'Show in cells']],
-    [['view', 'View'], ['scope', 'Benchmark'], ['ctask', 'Task'], ['field', 'Models compared'], ['m', 'Labelled rows (context)']],
-    [['view', 'View'], ['scope', 'Benchmark'], ['ctask', 'Task'], ['field', 'Models compared'], ['m', 'Labelled rows (context)']],
+    [['view', 'View'], ['scope', 'Benchmark'], ['task', 'Task'], ['show', 'Show in cells']],
+    [['view', 'View'], ['scope', 'Benchmark'], ['ctask', 'Task'], ['m', 'Labelled rows (context)']],
+    [['view', 'View'], ['scope', 'Benchmark'], ['ctask', 'Task'], ['m', 'Labelled rows (context)']],
   ];
   function options(k) {
     switch (k) {
-      case 'scope': return SCOPES; case 'task': return TASKS; case 'field': return FIELDS; case 'show': return SHOW;
+      case 'scope': return SCOPES; case 'task': return TASKS; case 'show': return SHOW;
       case 'm': return MS.map((m) => [m, String(m)]); case 'ctask': return TASKS.slice(1);
     }
     return [];
@@ -198,8 +197,7 @@ export function mountBenchmarks(host, data, opt = {}) {
   barBox.innerHTML = SEGS.map((segs, p) => `<div class="bx-ctrls" data-p="${p}" role="group" aria-label="${['Leaderboard', 'Accuracy', 'Calibration'][p]} selections" hidden>`
     + segs.map(control).join('') + '</div>').join('');
   if (opt.bar) opt.bar.appendChild(barBox); else host.before(barBox);
-  host.innerHTML = `<p class="intro">Every model was scored on the same tables, the same labelled rows and the same 256 held-out rows: 30 splits per table and context. The three real-world benchmarks are TabArena, real scientific and real business. Synthetic is a separate check.</p>`
-    + ['Leaderboard', 'Accuracy', 'Calibration'].map((t, p) => `<div class="bx-slide" data-p="${p}" hidden><h2 class="sr">${t}</h2><div data-r="body"></div></div>`).join('');
+  host.innerHTML = ['Leaderboard', 'Accuracy', 'Calibration'].map((t, p) => `<div class="bx-slide" data-p="${p}" hidden><h2 class="sr">${t}</h2><div data-r="body"></div></div>`).join('');
   const slides = [...host.querySelectorAll('.bx-slide')], bars = [...barBox.querySelectorAll('.bx-ctrls')];
   let page = -1;
 
@@ -263,7 +261,7 @@ export function mountBenchmarks(host, data, opt = {}) {
       return;
     }
     // the leaderboard table (table view)
-    const c2 = card(`Leaderboard: ${label(SCOPES, S.scope)} · ${label(TASKS, S.task)} · ${label(FIELDS, S.field)}`);
+    const c2 = card(`Leaderboard: ${label(SCOPES, S.scope)} · ${label(TASKS, S.task)}`);
     const h2 = el('div'); c2.appendChild(h2); body.appendChild(c2);
     const show = S.show;
     mountChart(0, sortTable, h2, {
@@ -274,8 +272,8 @@ export function mountBenchmarks(host, data, opt = {}) {
         cells: Object.fromEntries(MS.map((m, i) => {
           const x = cells[i] && cells[i].models.get(mo);
           if (!x || !x.avg_rank) return [String(m), null];
-          const p = pl[i].get(mo), v = show === 'place' ? p : x[show] ? x[show].v : null;
-          return [String(m), { text: show === 'place' ? String(p) : fmt(show, v), v, strong: p === 1,
+          const p = pl[i].get(mo), v = x[show] ? x[show].v : null;
+          return [String(m), { text: fmt(show, v), v, strong: p === 1,
             tip: [`${m} rows`, `Place ${p} of ${n(i)}`, `Elo ${iv('elo', x.elo)}`, `Average rank ${iv('avg_rank', x.avg_rank)}`] }];
         })),
       })),
