@@ -13,7 +13,8 @@ import { THEME } from '../charts/theme';
 //                same measure by context, then every measure in a sortable table
 //   Calibration  the same for the calibration measures, then calibration curves: valli and three chosen models
 // Accuracy and Calibration show one task at a time, chosen in their Task dropdown (results.html shows both tasks one
-// after the other). Other selections are shared between the pages, as in results.html. The numbers are the team's CSVs (../benchdata.ts);
+// after the other). Each page shows either its graphs or its tables, chosen with the View toggle (results.html shows
+// both). Other selections are shared between the pages, as in results.html. The numbers are the team's CSVs (../benchdata.ts);
 // nothing is computed here beyond choosing, sorting and formatting, and numbering places from average ranks.
 // The page's tabs are drawn by Benchmarks.tsx, which calls show(); each slide's selections go in `opt.bar`, which the
 // page pins with the tabs.
@@ -59,10 +60,18 @@ const CSS = `
 .bx-dd-list li:focus-visible{box-shadow:inset 0 0 0 2px rgba(46,92,54,.45)}
 @keyframes bxDdIn{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion: reduce){.bx-dd-list{animation:none}.vxb .bx-dd-btn::after{transition:none}}
+.vxb .bx-seg{display:inline-flex;gap:2px;padding:3px;border:1px solid #d6d4ce;border-radius:999px;background:#f6f5f2}
+.vxb .bx-seg button{display:inline-flex;align-items:center;gap:7px;font-family:'Source Sans 3',system-ui,sans-serif;font-size:14.5px;font-weight:500;line-height:1.2;color:#6d6a64;
+  background:none;border:0;border-radius:999px;padding:5px 14px 5px 12px;cursor:pointer;white-space:nowrap;transition:background-color .2s,color .2s}
+.vxb .bx-seg button svg{flex:none}
+.vxb .bx-seg button:hover{color:#141414;background:rgba(46,92,54,.08)}
+.vxb .bx-seg button[aria-pressed="true"]{background:#141414;color:#f6f5f2;cursor:default}
+.vxb .bx-seg button:focus-visible{outline:2px solid #2e5c36;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.vxb .bx-seg button{transition:none}}
 /* phones: the pinned dropdowns stay one row and scroll sideways, so the pinned block stays short */
 @media(max-width:700px){.vxb .bx-ctrls{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px;width:auto;gap:10px;
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
-.vxb .bx-ctrls::-webkit-scrollbar{display:none}.vxb .bx-dd-btn{font-size:14px;padding:7px 12px 7px 13px}.vxb .bx-dd .lab{padding-left:13px}
+.vxb .bx-ctrls::-webkit-scrollbar{display:none}.vxb .bx-dd-btn{font-size:14px;padding:7px 12px 7px 13px}.vxb .bx-seg button{font-size:14px;padding:4px 12px 4px 10px}.vxb .bx-dd .lab{padding-left:13px}
 .vxb .intro{margin-top:20px}}
 `;
 
@@ -163,11 +172,12 @@ export function mountBenchmarks(host, data, opt = {}) {
 
   /* ================= state, shared between the pages (as results.html) ================= */
   // task: the Leaderboard's (both tasks or one); ctask: the task Accuracy and Calibration show
-  const S = { scope: 'overall', task: 'all', ctask: 'classification', field: 'in_context', m: 32, show: 'place', metric: {}, picks: {} };
+  // view: graphs or tables, on every page
+  const S = { scope: 'overall', task: 'all', ctask: 'classification', field: 'in_context', m: 32, show: 'place', view: 'graph', metric: {}, picks: {} };
   const SEGS = [
-    [['scope', 'Benchmark'], ['task', 'Task'], ['field', 'Models compared'], ['show', 'Show in cells']],
-    [['scope', 'Benchmark'], ['ctask', 'Task'], ['field', 'Models compared'], ['m', 'Labelled rows (context)']],
-    [['scope', 'Benchmark'], ['ctask', 'Task'], ['field', 'Models compared'], ['m', 'Labelled rows (context)']],
+    [['view', 'View'], ['scope', 'Benchmark'], ['task', 'Task'], ['field', 'Models compared'], ['show', 'Show in cells']],
+    [['view', 'View'], ['scope', 'Benchmark'], ['ctask', 'Task'], ['field', 'Models compared'], ['m', 'Labelled rows (context)']],
+    [['view', 'View'], ['scope', 'Benchmark'], ['ctask', 'Task'], ['field', 'Models compared'], ['m', 'Labelled rows (context)']],
   ];
   function options(k) {
     switch (k) {
@@ -179,8 +189,16 @@ export function mountBenchmarks(host, data, opt = {}) {
 
   /* ================= skeleton: the selection rows and four slides ================= */
   const barBox = document.createElement('div'); barBox.className = 'vxb';
+  const ICON = {
+    graph: '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12M3 11l3.5-4 3 2.5L13 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    table: '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.2h12M2 9.8h12M6.5 2.5v11" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
+  };
+  // the View toggle: two buttons, one pressed; every other selection: a dropdown
+  const control = ([k, l]) => k === 'view'
+    ? `<div class="bx-dd" data-k="view"><span class="lab">${l}</span><div class="bx-seg" role="group" aria-label="${l}">${[['graph', 'Graph'], ['table', 'Table']].map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="false">${ICON[v]}${t}</button>`).join('')}</div></div>`
+    : `<div class="bx-dd" data-k="${k}"><span class="lab">${l}</span><button type="button" class="bx-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${l}"><span class="v"></span></button></div>`;
   barBox.innerHTML = SEGS.map((segs, p) => `<div class="bx-ctrls" data-p="${p}" role="group" aria-label="${['Leaderboard', 'Accuracy', 'Calibration'][p]} selections" hidden>`
-    + segs.map(([k, l]) => `<div class="bx-dd" data-k="${k}"><span class="lab">${l}</span><button type="button" class="bx-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${l}"><span class="v"></span></button></div>`).join('') + '</div>').join('');
+    + segs.map(control).join('') + '</div>').join('');
   if (opt.bar) opt.bar.appendChild(barBox); else host.before(barBox);
   host.innerHTML = `<p class="intro">Every model was scored on the same tables, the same labelled rows and the same 256 held-out rows: 30 splits per table and context. The three real-world benchmarks are TabArena, real scientific and real business. Synthetic is a separate check.</p>`
     + ['Leaderboard', 'Accuracy', 'Calibration'].map((t, p) => `<div class="bx-slide" data-p="${p}" hidden><h2 class="sr">${t}</h2><div data-r="body"></div></div>`).join('');
@@ -188,7 +206,8 @@ export function mountBenchmarks(host, data, opt = {}) {
   let page = -1;
 
   function renderBar(p) {
-    bars[p].querySelectorAll('.bx-dd').forEach((dd) => {
+    bars[p].querySelectorAll('.bx-seg button').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.v === S.view)); b.onclick = () => set('view', b.dataset.v); });
+    bars[p].querySelectorAll('.bx-dd:not([data-k="view"])').forEach((dd) => {
       const k = dd.dataset.k, o = options(k), btn = dd.querySelector('.bx-dd-btn'), cur = o.findIndex(([v]) => String(v) === String(S[k]));
       btn.querySelector('.v').textContent = cur < 0 ? '–' : o[cur][1];
       btn.onclick = () => dropdown.toggle(btn, o.map((x) => x[1]), cur, (i) => set(k, o[i][0]));
@@ -199,6 +218,12 @@ export function mountBenchmarks(host, data, opt = {}) {
     if (S[k] === v) return;
     S[k] = v;
     renderBar(page); draw(page);
+    if (k === 'view') keepTop();
+  }
+  // after the view changes while reading further down: show the new view from its top, the pinned block where it is
+  function keepTop() {
+    const pin = barBox.closest('.bx-sticky'), bottom = pin ? pin.getBoundingClientRect().bottom : 0, top = host.getBoundingClientRect().top;
+    if (top < bottom - 1) scrollTo({ top: scrollY + top - bottom, behavior: 'instant' });
   }
   /** A dropdown inside a card (chart metric, compared models): label above a pill, as the pinned ones. */
   function cardDropdown(text, opts, cur, onPick, swatch) {
@@ -229,14 +254,17 @@ export function mountBenchmarks(host, data, opt = {}) {
     const models = [...new Set(cells.flatMap((c) => (c ? [...c.models.keys()] : [])))];
     const pl = cells.map((c) => (c ? places(c) : new Map()));
     const n = (i) => pl[i].size;
-    // Elo by context
-    const c1 = card('Elo by context', `${S.field === 'all' ? 'Random forest = 1,000 (the TabArena convention).' : '1,000 = the average model in this field.'} Each grey line is one other model; hover a line to see which. Points on valli’s line show its 95% interval and place.`);
-    const h1 = el('div'); c1.appendChild(h1); body.appendChild(c1);
-    mountChart(0, lineByContext, h1, {
-      xs: MS, xLabel: 'labelled rows (context)', yLabel: 'Elo', fmt: (v) => fmt('elo', v), others: 'every other model in the field',
-      series: lineSeries(cells, models, 'elo', (mo) => MS.map((m, i) => { const x = cells[i] && cells[i].models.get(mo); return x && x.elo ? [`[${fmt('elo', x.elo.lo)}, ${fmt('elo', x.elo.hi)}]`, `place ${pl[i].get(mo)} of ${n(i)}`] : null; })),
-    });
-    // the table
+    // Elo by context (graph view)
+    if (S.view === 'graph') {
+      const c1 = card('Elo by context', `${S.field === 'all' ? 'Random forest = 1,000 (the TabArena convention).' : '1,000 = the average model in this field.'} Each grey line is one other model; hover a line to see which. Points on valli’s line show its 95% interval and place.`);
+      const h1 = el('div'); c1.appendChild(h1); body.appendChild(c1);
+      mountChart(0, lineByContext, h1, {
+        xs: MS, xLabel: 'labelled rows (context)', yLabel: 'Elo', fmt: (v) => fmt('elo', v), others: 'every other model in the field',
+        series: lineSeries(cells, models, 'elo', (mo) => MS.map((m, i) => { const x = cells[i] && cells[i].models.get(mo); return x && x.elo ? [`[${fmt('elo', x.elo.lo)}, ${fmt('elo', x.elo.hi)}]`, `place ${pl[i].get(mo)} of ${n(i)}`] : null; })),
+      });
+      return;
+    }
+    // the leaderboard table (table view)
     const c2 = card(`Leaderboard: ${label(SCOPES, S.scope)} · ${label(TASKS, S.task)} · ${label(FIELDS, S.field)}`,
       'Click a column header to sort by it. Hover a cell for Elo, its 95% interval and the average rank. “–” = the model is not in this field at that context (it scored under 95% of the splits, or it cannot run there).');
     const h2 = el('div'); c2.appendChild(h2); body.appendChild(c2);
@@ -265,27 +293,31 @@ export function mountBenchmarks(host, data, opt = {}) {
     const sid = `${kind}:${task}`, metric = metrics.includes(S.metric[sid]) ? S.metric[sid] : metrics[0];
     const pl = places(c);
     const sec = card(`${title} · ${S.m} labelled rows · ${c.nTables} tables · ${pl.size} models`, noteText);
-    const row = el('div', 'inrow');
-    row.appendChild(cardDropdown('Chart metric', metrics.map((k) => [k, MET[k][0] + (MET[k][1] > 0 ? ' (higher is better)' : MET[k][1] < 0 ? ' (lower is better)' : ' (best = 0.90)')]),
-      metrics.indexOf(metric), (k) => { S.metric[sid] = k; draw(p); }));
-    sec.appendChild(row);
-    const two = el('div', 'two'), left = el('div'), right = el('div');
-    two.append(left, right); sec.appendChild(two);
-    // dots, best first, with 95% intervals; the axis spans the data
-    const dots = el('div'); left.appendChild(dots);
-    left.appendChild(el('p', 'small', 'Dots sorted best first; line = 95% interval (tables resampled). The axis does not start at zero.'));
-    const rows = [...c.models.keys()].filter((mo) => c.models.get(mo)[metric]).map((mo) => ({ id: mo, label: nm(mo), ours: mo === V, ...c.models.get(mo)[metric] }))
-      .sort((a, b) => sortKey(metric, a.v) - sortKey(metric, b.v));
-    mountChart(p, dotInterval, dots, { metric: MET[metric][0], better: betterOf(metric), fmt: (v) => fmt(metric, v),
-      max: ['auc', 'accuracy', 'r2'].includes(metric) ? 1 : undefined, ref: metric === 'cov90' ? 0.9 : undefined,
-      rows: rows.map((r) => ({ id: r.id, label: r.label, ours: r.ours, v: r.v, lo: r.lo, hi: r.hi })) });
-    // the same measure by context
-    const cells = MS.map((m) => cellAll(S.scope, task, S.field, m));
-    const models = [...new Set(cells.flatMap((x) => (x ? [...x.models.keys()] : [])))];
-    const line = el('div'); right.appendChild(line);
-    mountChart(p, lineByContext, line, { xs: MS, xLabel: 'labelled rows (context)', yLabel: MET[metric][0], fmt: (v) => fmt(metric, v), others: 'every other model (hover a line)', height: 320,
-      series: lineSeries(cells, models, metric) });
-    // every measure, sortable
+    body.appendChild(sec);
+    if (S.view === 'graph') {
+      const row = el('div', 'inrow');
+      row.appendChild(cardDropdown('Chart metric', metrics.map((k) => [k, MET[k][0] + (MET[k][1] > 0 ? ' (higher is better)' : MET[k][1] < 0 ? ' (lower is better)' : ' (best = 0.90)')]),
+        metrics.indexOf(metric), (k) => { S.metric[sid] = k; draw(p); }));
+      sec.appendChild(row);
+      const two = el('div', 'two'), left = el('div'), right = el('div');
+      two.append(left, right); sec.appendChild(two);
+      // dots, best first, with 95% intervals; the axis spans the data
+      const dots = el('div'); left.appendChild(dots);
+      left.appendChild(el('p', 'small', 'Dots sorted best first; line = 95% interval (tables resampled). The axis does not start at zero.'));
+      const rows = [...c.models.keys()].filter((mo) => c.models.get(mo)[metric]).map((mo) => ({ id: mo, label: nm(mo), ours: mo === V, ...c.models.get(mo)[metric] }))
+        .sort((a, b) => sortKey(metric, a.v) - sortKey(metric, b.v));
+      mountChart(p, dotInterval, dots, { metric: MET[metric][0], better: betterOf(metric), fmt: (v) => fmt(metric, v),
+        max: ['auc', 'accuracy', 'r2'].includes(metric) ? 1 : undefined, ref: metric === 'cov90' ? 0.9 : undefined,
+        rows: rows.map((r) => ({ id: r.id, label: r.label, ours: r.ours, v: r.v, lo: r.lo, hi: r.hi })) });
+      // the same measure by context
+      const cells = MS.map((m) => cellAll(S.scope, task, S.field, m));
+      const models = [...new Set(cells.flatMap((x) => (x ? [...x.models.keys()] : [])))];
+      const line = el('div'); right.appendChild(line);
+      mountChart(p, lineByContext, line, { xs: MS, xLabel: 'labelled rows (context)', yLabel: MET[metric][0], fmt: (v) => fmt(metric, v), others: 'every other model (hover a line)', height: 320,
+        series: lineSeries(cells, models, metric) });
+      return c;
+    }
+    // every measure, sortable (table view)
     const cols = metrics.concat(['avg_rank', 'elo']), tbl = el('div');
     sec.appendChild(tbl);
     mountChart(p, sortTable, tbl, {
@@ -301,7 +333,6 @@ export function mountBenchmarks(host, data, opt = {}) {
       }),
     });
     sec.appendChild(el('p', 'small', 'Click a header to sort; bold = best in the column. Place = by average rank (as on the leaderboard).'));
-    body.appendChild(sec);
     return c;
   }
   function drawAccuracy() {
@@ -322,6 +353,7 @@ export function mountBenchmarks(host, data, opt = {}) {
         ? 'ECE = expected calibration error: the gap between confidence and accuracy, averaged over bins. Brier score = mean squared error of the predicted probabilities. Both lower is better.'
         : 'Quantile calibration error = average gap between nominal and observed quantile levels (lower is better). 90% interval coverage = share of true values inside the predicted 90% interval (best = 0.90).';
       const c = metricSection(2, body, t, CAL[t], t === 'classification' ? 'Classification calibration' : 'Regression calibration', note, 'cal');
+      if (S.view !== 'graph') continue;
       const cc = card(`${t === 'classification' ? 'Reliability curves' : 'Quantile calibration curves'} · ${S.m} labelled rows`,
         `${t === 'classification' ? 'Predictions pooled over the benchmark’s tables and splits, in 15 confidence bins; empty bins skipped. Hover a point for the share of predictions in its bin.' : '9 quantile levels, pooled over the benchmark’s tables and splits.'} The curves use each model’s own scored splits.`);
       body.appendChild(cc);
