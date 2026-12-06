@@ -1,3 +1,5 @@
+import { bumpChart } from '../charts/bumpChart';
+
 // The Benchmarks page's content, from the design's benchmarks.js (Benchmarks.dc.html): styles scoped under .vxb.
 // The design's layout (three slides, Leaderboard / Accuracy / Calibration, that swap in place, one sticky control bar
 // per slide; the page draws the tabs and calls show()) and figure types, with what the valli team asks these pages to
@@ -6,10 +8,10 @@
 // all models:
 //   Leaderboard  models × numbers of labelled rows, each cell the model's place by average rank (or its Elo); a click
 //                on a column sorts by it; hover gives the Elo and its 95% interval
-//   Accuracy     bars of ROC-AUC, accuracy, log loss (classification) or R², RMSE, CRPS (regression) at one number of
-//                rows, valli green, the rest grey, 95% intervals as whiskers
-//   Calibration  the same for ECE and Brier score, or quantile calibration error and 90% coverage, and valli's
-//                calibration curves next to the best-placed in-context models'
+//   Accuracy     a bump chart (../charts/bumpChart): every model's place by ROC-AUC, accuracy, log loss
+//                (classification) or R², RMSE, CRPS (regression) at every number of labelled rows
+//   Calibration  valli's calibration curves next to the best-placed in-context models', then bars of ECE and Brier
+//                score, or quantile calibration error and 90% coverage, at one number of rows, with 95% whiskers
 // The numbers are the team's files (data/benchmarks/grid/*.csv, parsed by ../benchdata.ts); nothing is computed here
 // beyond choosing, sorting and formatting rows, and numbering places from average ranks as the team defines them.
 // The page as it rendered earlier benchmarks is kept, not imported, in benchmarks.v1.js and benchmarks.v0.js.
@@ -183,16 +185,31 @@ const CSS_V1 = `
 .vxb .bx-ctrls{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:10px 16px;width:100%}
 .vxb .bx-dd{display:flex;flex-direction:column;gap:4px;min-width:0;flex:none}
 .vxb .bx-dd .lab{font-family:'Source Sans 3',system-ui,sans-serif;font-weight:600;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#6d6a64;padding-left:15px}
-.vxb .bx-dd select{appearance:none;-webkit-appearance:none;font-family:'Source Sans 3',system-ui,sans-serif;font-size:14.5px;font-weight:500;color:#141414;
-  background:#f6f5f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23141414' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;
-  border:1px solid #d6d4ce;border-radius:999px;padding:8px 36px 8px 15px;cursor:pointer;line-height:1.2;transition:border-color .2s,background-color .2s}
-.vxb .bx-dd select:hover{border-color:#2e5c36;background-color:#fbfaf8}
-.vxb .bx-dd select:focus-visible{outline:2px solid #2e5c36;outline-offset:2px}
+.vxb .bx-dd-btn{display:inline-flex;align-items:center;gap:12px;font-family:'Source Sans 3',system-ui,sans-serif;font-size:14.5px;font-weight:500;line-height:1.2;color:#141414;
+  background:#f6f5f2;border:1px solid #d6d4ce;border-radius:999px;padding:8px 14px 8px 15px;cursor:pointer;white-space:nowrap;transition:border-color .2s,background-color .2s}
+.vxb .bx-dd-btn::after{content:"";flex:none;width:10px;height:6px;transition:transform .2s ease;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23141414' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center}
+.vxb .bx-dd-btn:hover{border-color:#2e5c36;background-color:#fbfaf8}
+.vxb .bx-dd-btn[aria-expanded="true"]{border-color:#2e5c36;background-color:#fbfaf8;box-shadow:0 0 0 3px rgba(46,92,54,.12)}
+.vxb .bx-dd-btn[aria-expanded="true"]::after{transform:rotate(180deg)}
+.vxb .bx-dd-btn:focus-visible{outline:2px solid #2e5c36;outline-offset:2px}
+.bx-dd-list{position:fixed;z-index:60;box-sizing:border-box;margin:0;padding:6px;list-style:none;max-height:min(360px,60vh);overflow-y:auto;
+  font-family:'Source Sans 3',system-ui,sans-serif;font-size:14.5px;line-height:1.25;color:#141414;-webkit-font-smoothing:antialiased;
+  background:#f8f7f4;border:1px solid #d6d4ce;border-radius:14px;box-shadow:0 14px 34px rgba(20,20,20,.12),0 2px 6px rgba(20,20,20,.06);
+  animation:bxDdIn .16s cubic-bezier(.2,.7,.2,1)}
+.bx-dd-list li{display:flex;align-items:center;gap:8px;padding:8px 16px 8px 10px;border-radius:9px;cursor:pointer;white-space:nowrap;outline:none;transition:background-color .12s}
+.bx-dd-list li .ck{flex:none;color:#2e5c36;visibility:hidden}
+.bx-dd-list li[aria-selected="true"]{font-weight:600}
+.bx-dd-list li[aria-selected="true"] .ck{visibility:visible}
+.bx-dd-list li:hover,.bx-dd-list li:focus{background:rgba(46,92,54,.08)}
+.bx-dd-list li:focus-visible{box-shadow:inset 0 0 0 2px rgba(46,92,54,.45)}
+@keyframes bxDdIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.bx-dd-list{animation:none}.vxb .bx-dd-btn::after{transition:none}}
 .vxb .bx-slide .sh{border-top:0;padding-top:0;margin:26px 0 20px}
 .vxb .bx-slide section.sec{margin-bottom:24px}
 /* phones: the dropdowns stay one row and scroll sideways, so the pinned block stays short */
 @media(max-width:700px){.vxb .bx-ctrls{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px;width:auto;gap:10px}
-.vxb .bx-ctrls::-webkit-scrollbar{display:none}.vxb .bx-ctrls{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.vxb .bx-dd select{font-size:14px;padding:7px 32px 7px 13px}.vxb .bx-dd .lab{padding-left:13px}
+.vxb .bx-ctrls::-webkit-scrollbar{display:none}.vxb .bx-dd-btn{font-size:14px;padding:7px 12px 7px 13px}.vxb .bx-ctrls{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.vxb .bx-dd .lab{padding-left:13px}
 .vxb .bx-slide .sh{margin-top:20px}}
 `;
 
@@ -240,11 +257,11 @@ const CSS_V3 = `
 // One control bar per slide (the design's); its option rows are rebuilt from what the data has for the choice.
 const SEGS = [
   [['bench', 'Benchmark'], ['task', 'Task'], ['field', 'Models'], ['show', 'Cells show']],
-  [['bench', 'Benchmark'], ['task', 'Task'], ['m', 'Labelled rows'], ['field', 'Models'], ['measure', 'Measure']],
+  [['bench', 'Benchmark'], ['task', 'Task'], ['field', 'Models'], ['measure', 'Measure']],
   [['bench', 'Benchmark'], ['task', 'Task'], ['m', 'Labelled rows'], ['field', 'Models'], ['measure', 'Measure']],
 ];
 const BAR = p => `<div class="bx-ctrls" data-p="${p}" role="group" aria-label="${['Leaderboard', 'Accuracy', 'Calibration'][p]} options"${p ? ' hidden' : ''}>`
-  + SEGS[p].map(([k, l]) => `<label class="bx-dd" data-k="${k}"><span class="lab">${l}</span><select></select></label>`).join('') + '</div>';
+  + SEGS[p].map(([k, l]) => `<div class="bx-dd" data-k="${k}"><span class="lab">${l}</span><button type="button" class="bx-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${l}"><span class="v"></span></button></div>`).join('') + '</div>';
 const SWIPE = '<div class="swipe">Swipe the table for more columns →</div>';
 const CHART = `<div class="card">
         <div class="chd"><span class="desc" data-r="ctx"></span><span class="mono" data-r="ctx2"></span></div>
@@ -269,8 +286,12 @@ const HTML = `<div class="bx">
   <!-- ========== ACCURACY ========== -->
   <div class="bx-slide" data-p="1" hidden>
     <section class="sec" id="accuracy">
-      <div class="sh"><h2 class="sr">Accuracy</h2><p>How close the predictions are to the truth on the held-out rows: ROC-AUC, accuracy and log loss for classification; R², RMSE and CRPS for regression.</p></div>
-      ${CHART}
+      <div class="sh"><h2 class="sr">Accuracy</h2><p>How close the predictions are to the truth on the held-out rows: ROC-AUC, accuracy and log loss for classification; R², RMSE and CRPS for regression. Each line is one model’s place at every number of labelled rows.</p></div>
+      <div class="card">
+        <div class="chd"><span class="desc" data-r="ctx"></span><span class="mono" data-r="ctx2"></span></div>
+        <div class="cb"><div data-r="bump"></div></div>
+        <div class="cft"><ul class="stars" data-r="notes"></ul></div>
+      </div>
     </section>
   </div>
 
@@ -278,12 +299,12 @@ const HTML = `<div class="bx">
   <div class="bx-slide" data-p="2" hidden>
     <section class="sec" id="calibration">
       <div class="sh"><h2 class="sr">Calibration</h2><p>Whether a model’s stated confidence matches how often it is right: expected calibration error and Brier score for classification; quantile calibration error and the coverage of the 90% interval for regression.</p></div>
-      ${CHART}
       <div class="card">
         <div class="chd"><span class="desc" data-r="dctx"></span></div>
         <div class="pw" data-r="dw"><div class="diag" data-r="diag"></div><div class="tip"></div></div>
         <div class="cft"><div class="key" data-r="dkey"></div><ul class="stars" data-r="dnotes"></ul></div>
       </div>
+      ${CHART}
     </section>
   </div>
 </div>`;
@@ -366,22 +387,52 @@ function runNotes(ids){const by={};ids.forEach(id=>{const n=(M[id]||{}).note;if(
 
 /* ================= controls: one state per slide ================= */
 // Defaults: the team's headline (32 labelled rows, the hero's), the in-context models, the headline measure of each page.
-const ST=[{bench:'overall',task:'all',field:'in_context',show:'place'},{bench:'overall',task:'classification',m:32,field:'in_context',measure:'auc'},{bench:'overall',task:'classification',m:32,field:'in_context',measure:'ece'}];
+const ST=[{bench:'overall',task:'all',field:'in_context',show:'place'},{bench:'overall',task:'classification',field:'in_context',measure:'auc'},{bench:'overall',task:'classification',m:32,field:'in_context',measure:'ece'}];
 const slides=[...host.querySelectorAll('.bx-slide')],bars=[...barBox.querySelectorAll('.bx-ctrls')];
 const $=(p,k)=>slides[p].querySelector(`[data-r="${k}"]`);
 const msOf=s=>MS.filter(m=>cellOf(s,m,'avg_rank','in_context'));
 const measuresOf=(p,s)=>MEASURES[p-1].filter(k=>s.task==='all'||MET[k].task===s.task);
 function options(p){const s=ST[p],o={bench:BENCH,task:TASKS,field:FIELDS};
   if(p===0)o.show=[['place','Place'],['elo','Elo']];
-  else{o.m=msOf(s).map(m=>[m,m.toLocaleString()]);o.measure=measuresOf(p,s).map(k=>[k,MET[k].pill]);}
+  else{if(p===2)o.m=msOf(s).map(m=>[m,m.toLocaleString()]);o.measure=measuresOf(p,s).map(k=>[k,MET[k].pill]);}
   return o;}
 function normalize(p){const s=ST[p];if(!p)return;
-  const ms=msOf(s);if(!ms.includes(s.m))s.m=ms.reduce((a,b)=>Math.abs(Math.log(b/s.m))<Math.abs(Math.log(a/s.m))?b:a);
+  const ms=msOf(s);if(p===2&&!ms.includes(s.m))s.m=ms.reduce((a,b)=>Math.abs(Math.log(b/s.m))<Math.abs(Math.log(a/s.m))?b:a);
   const me=measuresOf(p,s);if(!me.includes(s.measure))s.measure=me[0];}
 function renderBar(p){const o=options(p),s=ST[p];
-  bars[p].querySelectorAll('.bx-dd').forEach(dd=>{const k=dd.dataset.k,sel=dd.querySelector('select');sel.replaceChildren();
-    o[k].forEach(([v,l],i)=>{const op=document.createElement('option');op.value=String(i);op.textContent=l;op.selected=v===s[k];sel.appendChild(op);});
-    sel.onchange=()=>{const v=o[k][+sel.value][0];if(s[k]===v)return;s[k]=v;normalize(p);renderBar(p);draw(p,true);};});}
+  bars[p].querySelectorAll('.bx-dd').forEach(dd=>{const k=dd.dataset.k,btn=dd.querySelector('.bx-dd-btn'),cur=o[k].findIndex(([v])=>v===s[k]);
+    btn.querySelector('.v').textContent=cur<0?'':o[k][cur][1];
+    btn.onclick=()=>dropdown.toggle(btn,o[k].map(x=>x[1]),cur,i=>{const v=o[k][i][0];if(s[k]===v)return;s[k]=v;normalize(p);renderBar(p);draw(p,true);});
+    btn.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();btn.click();}};});}
+
+/* ================= the themed dropdown list =================
+   One list at a time, drawn in a layer on <body> (position: fixed under its button), so the pinned block's clip and the
+   phone row's sideways scroll never cut it. Keyboard: ↑ ↓ Home End move, Enter or Space picks, Esc closes; a click
+   outside, Tab or leaving the page closes it. */
+const dropdown=(()=>{const layer=document.createElement('div');layer.className='bx-dd-layer';document.body.appendChild(layer);
+  let list=null,btn=null,onPick=null;
+  const CK='<svg class="ck" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const place=()=>{if(!list)return;const r=btn.getBoundingClientRect(),h=list.offsetHeight,w=list.offsetWidth;
+    const below=innerHeight-r.bottom-10,up=h>below&&r.top-10>below;
+    list.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';list.style.top=(up?r.top-h-6:r.bottom+6)+'px';};
+  const onScroll=()=>requestAnimationFrame(place);
+  const outside=e=>{if(list&&!list.contains(e.target)&&!btn.contains(e.target))close();};
+  function close(focus){if(!list)return;list.remove();list=null;btn.setAttribute('aria-expanded','false');if(focus)btn.focus();
+    removeEventListener('scroll',onScroll,true);removeEventListener('resize',onScroll);document.removeEventListener('pointerdown',outside,true);btn=null;}
+  function open(b,labels,cur,pick){close();btn=b;onPick=pick;
+    list=document.createElement('ul');list.className='bx-dd-list';list.setAttribute('role','listbox');list.setAttribute('aria-label',b.getAttribute('aria-label')||'');
+    list.style.minWidth=b.getBoundingClientRect().width+'px';
+    labels.forEach((l,i)=>{const li=document.createElement('li');li.setAttribute('role','option');li.tabIndex=-1;li.dataset.i=i;li.setAttribute('aria-selected',i===cur?'true':'false');
+      li.innerHTML=CK;li.appendChild(document.createTextNode(l));li.onclick=()=>{const f=onPick;close(true);f(i);};list.appendChild(li);});
+    list.onkeydown=e=>{const items=[...list.children],at=items.indexOf(document.activeElement);
+      const go=j=>{e.preventDefault();items[Math.max(0,Math.min(items.length-1,j))].focus();};
+      if(e.key==='ArrowDown')go(at+1);else if(e.key==='ArrowUp')go(at-1);else if(e.key==='Home')go(0);else if(e.key==='End')go(items.length-1);
+      else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(at>=0)items[at].click();}
+      else if(e.key==='Escape'){e.preventDefault();close(true);}else if(e.key==='Tab')close();};
+    layer.appendChild(list);b.setAttribute('aria-expanded','true');place();
+    (list.children[cur]||list.children[0]).focus({preventScroll:true});
+    addEventListener('scroll',onScroll,true);addEventListener('resize',onScroll);document.addEventListener('pointerdown',outside,true);}
+  return {toggle(b,labels,cur,pick){if(list&&btn===b)close(true);else open(b,labels,cur,pick);},close:()=>close(),destroy(){close();layer.remove();}};})();
 
 /* ================= leaderboard: models × numbers of labelled rows ================= */
 let lbSort=32;
@@ -471,7 +522,36 @@ function drawBars(p,anim,extra){const s=ST[p],met=MET[s.measure],cell=cellOf(s,s
     s.field==='all'&&runNotes(rows.map(r=>r.model)).join(' ')]);
   if(anim)go(svg);else svg.classList.add('go');}
 
-function drawAccuracy(anim){drawBars(1,anim,[]);}
+// every model's place by the chosen measure at every number of labelled rows (tied means share a place); named in
+// colour: valli and up to three comparators (below)
+let bump=null;
+function drawAccuracy(anim){const s=ST[1],met=MET[s.measure];
+  if(!anim&&bump)return;   // a resize: the chart redraws itself at the new width
+  const cols=MS.map(m=>({m,c:cellOf(s,m,s.measure),ar:cellOf(s,m,'avg_rank')})).filter(x=>x.c);
+  const at=cols.map(({c})=>{const p=new Map();for(const r of c.rows)p.set(r.model,1+c.rows.filter(o=>better(met,o.v,r.v)<0).length);return p;});
+  const val=cols.map(({c})=>new Map(c.rows.map(r=>[r.model,r])));
+  // named comparators: the best other model at the fewest and at the most labelled rows, then the one that is the best
+  // other model at the most numbers of rows (up to three)
+  const bestOther=at.map(p=>[...p.keys()].filter(id=>id!==V).sort((a,b)=>p.get(a)-p.get(b))[0]).filter(Boolean),times={};
+  bestOther.forEach(id=>times[id]=(times[id]||0)+1);
+  const picks=[...new Set([bestOther[0],bestOther[bestOther.length-1],...Object.keys(times).sort((a,b)=>times[b]-times[a])])].filter(Boolean).slice(0,3);
+  const rank=id=>id===V?-1:picks.includes(id)?picks.indexOf(id):9,ids=[...new Set(cols.flatMap(x=>x.c.rows.map(r=>r.model)))].sort((a,b)=>rank(a)-rank(b));   // legend: valli, then the comparators
+  const n=cols.length?Math.max(...cols.map(x=>x.c.rows.length)):0;
+  $(1,'ctx').textContent=`${met.name} · ${BL(s.bench)} · ${taskTxt(s.task)} · place at every number of labelled rows`;
+  $(1,'ctx2').textContent=cols.length?`${n} ${fieldTxt(s.field)}`:'';
+  const spec={xs:cols.map(x=>x.m),xLabel:'labelled rows',counts:cols.map(x=>x.c.rows.length),others:'every other model (hover a line)',
+    series:ids.map(id=>({id,label:nm(id),ours:id===V,highlight:picks.includes(id),places:at.map(p=>p.get(id)??null),
+      tips:val.map(v=>{const r=v.get(id);return r?[`${met.name} ${met.fmt(r.v)}${r.lo!=null&&r.hi>r.lo?` (95%: ${met.fmt(r.lo)} to ${met.fmt(r.hi)})`:''}`]:null;})}))};
+  const box=$(1,'bump');
+  if(!cols.length){bump?.destroy();bump=null;box.textContent='No results for this choice.';}
+  else if(bump)bump.update(spec);else{box.textContent='';bump=bumpChart(box,spec);}
+  $(1,'notes').innerHTML=li([met.def,
+    `Place: the models ordered by their mean ${met.name} at each number of labelled rows (1 = best; equal means share a place). In colour: valli, and the best other model at the fewest and at the most labelled rows, plus the one that is best most often; hover a grey line for its name, a point for the value and its 95% interval.`,
+    'Places come from means: models whose 95% intervals overlap can swap places with little real difference between them.',
+    ...scopeNotes(s,{clsShown:met.task==='classification',accuracy:true}),
+    s.task==='all'&&`Both tasks: ${met.name} is a ${met.task} measure, so it covers the ${met.task} tables only.`,
+    SHOWN,
+    s.field==='all'&&runNotes(ids).join(' ')]);}
 
 /* ================= calibration ================= */
 let CAL=null,calLoading=false;
@@ -523,7 +603,7 @@ function draw(p,anim){if(!slides[p]||slides[p].hidden)return;drawnW[p]=slides[p]
 /* ================= carousel: the page's tabs call show(); slides and their control bars swap in place ================= */
 const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 let page=-1;
-const show=(i,dir=0)=>{i=Math.max(0,Math.min(slides.length-1,i|0));if(i===page)return;page=i;
+const show=(i,dir=0)=>{i=Math.max(0,Math.min(slides.length-1,i|0));if(i===page)return;page=i;dropdown.close();
   const enter=(el,dx,ms)=>{if(!dir||still())return;el.animate([{opacity:0,transform:`translateX(${dir*dx}px)`},{opacity:1,transform:'none'}],{duration:ms,easing:'cubic-bezier(.2,.7,.2,1)'});};
   slides.forEach(el=>{const on=+el.dataset.p===i;el.hidden=!on;if(on)enter(el,64,560);});
   bars.forEach(el=>{const on=+el.dataset.p===i;el.hidden=!on;if(on)enter(el,28,420);});
@@ -534,7 +614,7 @@ const ro=new ResizeObserver(()=>{markOverflow();if(page>0&&Math.abs(slides[page]
 
   const api = host.__bx = {
     show,
-    destroy() { alive = false; ro.disconnect(); barBox.remove(); host.innerHTML = ''; host.classList.remove('vxb'); delete host.dataset.mounted; delete host.__bx; },
+    destroy() { alive = false; ro.disconnect(); dropdown.destroy(); bump?.destroy(); barBox.remove(); host.innerHTML = ''; host.classList.remove('vxb'); delete host.dataset.mounted; delete host.__bx; },
   };
   return api;
 }

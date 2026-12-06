@@ -86,16 +86,13 @@ input::placeholder { color: #8f8b84; }
 .bx-step { flex: none; display: inline-flex; align-items: baseline; padding: 8px 14px; border: 0; background: none; font: inherit; color: #8f8b84; white-space: nowrap; cursor: pointer; transition: color .2s; }
 .bx-step:hover { color: #141414; }
 .bx-step.on { color: #141414; cursor: default; }
-/* the open tab is the page's heading: it grows past its size and settles (a spring), and wobbles as it lands */
-.bx-step .bx-lbl { display: inline-block; font-size: 17px; font-weight: 500; line-height: 1.1; letter-spacing: 0; transform-origin: 50% 85%;
-  transition: font-size .6s cubic-bezier(.34, 1.56, .64, 1), letter-spacing .6s ease; }
-.bx-step.on .bx-lbl { font-size: clamp(32px, 3.6vw, 48px); letter-spacing: -0.035em; animation: bxWobble .8s cubic-bezier(.3, .7, .35, 1) both; }
-@keyframes bxWobble {
-  0% { transform: rotate(0) scale(.94); } 26% { transform: rotate(-2.4deg) scale(1.05); } 46% { transform: rotate(1.7deg) scale(.98); }
-  64% { transform: rotate(-.9deg) scale(1.012); } 82% { transform: rotate(.35deg); } 100% { transform: none; } }
+/* the open tab is the page's heading: it enlarges smoothly (ease-out), and the one left shrinks back the same way */
+.bx-step .bx-lbl { display: inline-block; font-size: 17px; font-weight: 500; line-height: 1.1; letter-spacing: 0;
+  transition: font-size .45s cubic-bezier(.22, .61, .36, 1), letter-spacing .45s cubic-bezier(.22, .61, .36, 1); }
+.bx-step.on .bx-lbl { font-size: clamp(32px, 3.6vw, 48px); letter-spacing: -0.035em; }
 .bx-step + .bx-step::before { content: ""; align-self: center; width: 28px; height: 1px; margin-right: 18px; background: #cfccc5; }
 .bx-step:focus-visible { outline: 2px solid #2e5c36; outline-offset: -3px; }
-@media (prefers-reduced-motion: reduce) { .bx-step .bx-lbl { transition: none; } .bx-step.on .bx-lbl { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bx-step .bx-lbl { transition: none; } }
 @media (max-width: 560px) {
   .bx-sticky { padding-bottom: 12px; }
   .bx-steps { justify-content: flex-start; justify-content: safe center; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 6px; padding: 0 16px; min-height: 52px; }

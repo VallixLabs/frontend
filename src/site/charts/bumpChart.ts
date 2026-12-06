@@ -6,8 +6,16 @@
 import { THEME } from './theme';
 import { type Chart, S, T, svgIn, mount, log2s, legend, palette, axisTitle, drawIn, delay, ordinal, keepTick } from './core';
 
-export type BumpSeries = { id: string; label: string; ours?: boolean; highlight?: boolean; places: (number | null)[] };
-export type BumpChartSpec = { xs: number[]; xLabel: string; series: BumpSeries[]; xFmt?: (x: number) => string; others?: string; height?: number };
+export type BumpSeries = {
+  id: string; label: string; ours?: boolean; highlight?: boolean; places: (number | null)[];
+  /** extra tooltip lines per x (e.g. the value behind the place) */
+  tips?: (string[] | null)[];
+};
+export type BumpChartSpec = {
+  xs: number[]; xLabel: string; series: BumpSeries[]; xFmt?: (x: number) => string; others?: string; height?: number;
+  /** how many models were placed at each x ("3rd of 28"); by default the most places anywhere */
+  counts?: number[];
+};
 
 export function bumpChart(host: HTMLElement, spec: BumpChartSpec): Chart<BumpChartSpec> {
   return mount(host, spec, ({ el, width, narrow, anim, tip }, s) => {
@@ -45,7 +53,7 @@ export function bumpChart(host: HTMLElement, spec: BumpChartSpec): Chart<BumpCha
       x.places.forEach((p, i) => {
         if (p == null) return;
         delay(S('circle', { cx: X(s.xs[i]), cy: Y(p), r: x.ours ? 5 : 4, fill: c, stroke: THEME.panel, 'stroke-width': 2, class: 'fade' }, svg), 0.5 + i * 0.04);
-        tip.on(S('circle', { cx: X(s.xs[i]), cy: Y(p), r: 11, fill: 'transparent' }, svg), { title: x.label, lines: [`${ordinal(p)} of ${n} at ${xf(s.xs[i])} ${s.xLabel}`] });
+        tip.on(S('circle', { cx: X(s.xs[i]), cy: Y(p), r: 11, fill: 'transparent' }, svg), { title: x.label, lines: [`${ordinal(p)} of ${s.counts?.[i] ?? n} at ${xf(s.xs[i])} ${s.xLabel}`, ...(x.tips?.[i] ?? [])] });
       });
       const li = x.places.map((p, i) => [p, i] as const).filter(([p]) => p != null).pop();
       if (li) labels.push({ y: Y(li[0]!), ey: Y(li[0]!), ex: X(s.xs[li[1]]), text: `${x.label} · ${ordinal(li[0]!)}`, c, ours: !!x.ours });

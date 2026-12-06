@@ -8,7 +8,7 @@ import type { BenchmarksView } from './fx/benchmarks';
  * "Benchmarks", ported from the Claude Design file `Benchmarks.dc.html`: a row of tabs over the benchmark, drawn by
  * the design's benchmarks.js from the valli team's benchmark files (data/benchmarks/grid/*.csv, read by benchdata.ts).
  * A tab swaps its slide in place, as do ← and →; the URL hash names the slide (#leaderboard, #accuracy,
- * #calibration), so a link can open one. The open tab is the page's heading: it grows, with a wobble, when chosen.
+ * #calibration), so a link can open one. The open tab is the page's heading: it enlarges smoothly when chosen.
  * The tabs and the open slide's option dropdowns stay pinned under the site header while the rest scrolls.
  */
 

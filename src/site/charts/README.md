@@ -28,7 +28,7 @@ const chart = bumpChart(el, { xs: [8, 16, 32], xLabel: 'labelled rows', series: 
 | `compute-scatter` | our site | the landing chart: quality against compute to build, frontier, valli marked | `data` (the hero data, `herodata.ts`) |
 | `bar-interval` | our site | bars from zero with 95% whiskers, best first | `rows[{label, ours, v, lo, hi}]`, `metric`, `better` |
 | `calibration-multiples` | our site | one small calibration panel per model, with its score | `kind`, `panels[{label, ours, score, points}]` |
-| `bump-chart` | new | places across the numbers of labelled rows: who overtakes whom | `xs`, `series[{label, ours, highlight, places}]` |
+| `bump-chart` | new | places across the numbers of labelled rows: who overtakes whom | `xs`, `series[{label, ours, highlight, places, tips}]`, `counts` |
 | `slope-chart` | new | every model at two settings joined by a line: who rises, who falls | `left`, `right`, `rows[{label, ours, highlight, a, b}]`, `better` |
 | `interval-band` | new | up to 4 models across labelled rows with 95% bands; hover lists all at the nearest x | `xs`, `series[{label, ours, values, lo, hi}]` |
 | `win-loss-bars` | new | valli against each model: tables ahead / level / behind | `rows[{label, win, tie, loss}]`, `subject`, `unit` |
