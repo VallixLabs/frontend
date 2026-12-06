@@ -1,9 +1,9 @@
 /**
- * Reading a file into a table in the browser, standing in for Anvayah (the preview model) until its backend
- * exists. CSV, TSV and JSON are read here; Excel, spreadsheets and PDF need Anvayah on the server.
+ * Reading a file into a table. CSV, TSV and JSON are read here in the browser; a PDF page is read by Anvayah on the
+ * server (studioApi.parsePdf, then `tableFromPdf`); Excel and spreadsheets are not supported yet.
  * Ported from the Claude Design file `studio-api.js`.
  */
-import type { ColumnInfo, RowPage } from './api';
+import type { ColumnInfo, ParsedPdf, RowPage } from './api';
 
 export type Column = { name: string; type: 'number' | 'text'; missing: number };
 /** `rows` may be only the first rows (a table loaded back from the server); `nRows` is how many it has. `bytes` is
@@ -106,6 +106,11 @@ export async function readTable(file: File): Promise<Table> {
   }
   if (!grid || grid.length < 2) throw new TableReadError('empty');
   return build(file.name, grid[0], grid.slice(1), file.size, false);
+}
+
+/** A PDF page Anvayah read, as a table (column types read from its rows, as for a file). */
+export function tableFromPdf(p: ParsedPdf, bytes: number): Table {
+  return build(p.filename, p.columns, p.rows, bytes, false);
 }
 
 /**

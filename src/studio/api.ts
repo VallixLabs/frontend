@@ -38,12 +38,28 @@ export type ModelStatus = { status: 'cold' | 'training' | 'ready' | 'error'; err
 /** One of the user's runs, newest first (GET /api/runs). The server keeps a user's 20 latest, in memory. */
 export type HistoryRow = { id: string; name: string; table: string; state: Run['state'] };
 
+/** One PDF page read by Anvayah as a table (POST /api/parse/pdf): `page` is 1-based; `header_rows` rows of the page
+ * became the column names. */
+export type ParsedPdf = { filename: string; page: number; page_count: number; columns: string[]; rows: string[][]; header_rows: number; seconds: number };
+
 const json = <T,>(r: Response) => r.json() as Promise<T>;
 const post = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 export const studioApi = {
   /** Which model servers are answering right now. */
   modelStatus: async () => json<ModelStatus>(await request('/api/model')),
+
+  /**
+   * Read one page of a PDF as a table with Anvayah (Anvayah-OCR, on the server). The whole page is taken as the table,
+   * so the page should hold only the table. Refusals of the PDF itself (encrypted, damaged, no such page, no table on
+   * the page) come back as an ApiError (422) whose message says why.
+   */
+  parsePdf: async (file: File, page: number) => {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    form.append('page', String(page));
+    return json<ParsedPdf>(await request('/api/parse/pdf', { method: 'POST', body: form }));
+  },
 
   /** The user's runs still on the server. */
   history: async () => (await json<{ history: HistoryRow[] }>(await request('/api/runs'))).history,

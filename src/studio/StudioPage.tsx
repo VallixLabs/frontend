@@ -6,7 +6,7 @@ import type { Vine } from '../site/fx/vine-art.js';
 import { Logo } from '../site/Logo';
 import { usePageMeta } from '../site/seo';
 import { bakeState, PREDICT_MODELS, studioApi, type BakeState, type ModelKey, type Prediction, type PredictModel, type Result, type RowPage, type Run } from './api';
-import { ACCEPT, csvName, isMissing, readTable, sampleTable, tableFromRun, TableReadError, toCsv, type Table } from './table';
+import { ACCEPT, csvName, isMissing, readTable, sampleTable, tableFromPdf, tableFromRun, TableReadError, toCsv, type Table } from './table';
 import './studio.css';
 
 /**
@@ -14,8 +14,9 @@ import './studio.css';
  *
  * Projects (sidebar, under Tvarita): each holds one table, which lives on the server as a run, with its own bake
  * and predictions. A bake runs on the server, so it carries on while you work in another project.
- * Table (middle): a file is read in the browser (CSV, TSV, JSON) and shown; Anvayah, the server-side preview model
- * for Excel, spreadsheets and PDF, is not built yet. The table is then uploaded as the project's run.
+ * Table (middle): a file is read in the browser (CSV, TSV, JSON) or, for a PDF, one page of it is read by Anvayah on
+ * the server (the whole page is the table; the user picks the page) and shown. Excel and spreadsheets are not
+ * supported yet. The table is then uploaded as the project's run.
  * Controls (right): the column to predict and the model. Valli bakes a model for the table (a Valli build) and
  * predicts with it; TabICL, TabPFN and Kumo-large predict straight away. Predictions are the backend's: for the
  * held-out rows (30% of the rows with a value), each compared with its real value.
@@ -37,6 +38,8 @@ type Project = {
   file: FileInfo | null; pickErr: string;
   /** loading: being loaded back from the server after a reload */
   parse: 'idle' | 'parsing' | 'loading' | 'failed' | 'done'; parseMsg: string;
+  /** the PDF page Anvayah reads (1-based); only used for a PDF */
+  page: number;
   table: Table | null;
   /** the run this project's table is on; set as soon as it is known (before `run` arrives, when loading back) */
   runId: string | null;
@@ -57,7 +60,7 @@ const VINE = 'M4 30C40 18 70 38 110 26S180 16 220 28S300 36 336 22';
 const GONE = 'This project’s table is no longer on the server. Vallix keeps your 20 latest tables, and none after a restart. Add it again.';
 
 const blank = (id: string, name: string): Project => ({
-  id, name, file: null, pickErr: '', parse: 'idle', parseMsg: '', table: null, runId: null, run: null, upload: { kind: 'idle' },
+  id, name, file: null, pickErr: '', parse: 'idle', parseMsg: '', page: 1, table: null, runId: null, run: null, upload: { kind: 'idle' },
   target: '', syncing: false, targetErr: '', model: 'valli', bake: { kind: 'idle' }, bakeTarget: '', bakeT0: 0, pred: { kind: 'idle' },
 });
 const firstStudio = (): Studio => ({ order: ['p1'], active: 'p1', seq: 1, proj: { p1: blank('p1', 'Project 1') } });
@@ -295,7 +298,7 @@ export default function StudioPage() {
     const ext = (f.name.split('.').pop() || '').toLowerCase();
     if (!ACCEPT.includes(ext)) { patch(pid, { pickErr: 'That file type isn’t supported. Use CSV, JSON, Excel, a spreadsheet or PDF.' }); return; }
     files.current[pid] = f;
-    reset(pid, { file: { name: f.name, size: f.size, ext, sample: false }, pickErr: '' });
+    reset(pid, { file: { name: f.name, size: f.size, ext, sample: false }, pickErr: '', page: 1 });
   };
 
   const preview = async () => {
@@ -304,14 +307,16 @@ export default function StudioPage() {
     const g = genOf(id);
     patch(id, { parse: 'parsing' });
     try {
-      const t = await readTable(f);
+      const isPdf = cur.file?.ext === 'pdf';
+      const t = isPdf ? tableFromPdf(await studioApi.parsePdf(f, cur.page), f.size) : await readTable(f);
       if (g === genOf(id)) shown(id, t);
     } catch (e) {
       if (g !== genOf(id)) return;
+      if (cur.file?.ext === 'pdf') { patch(id, { parse: 'failed', parseMsg: 'Anvayah couldn’t read this page. ' + explain(e) }); return; }
       const code = e instanceof TableReadError ? e.code : 'unreadable';
       patch(id, {
         parse: 'failed',
-        parseMsg: code === 'backend' ? 'Reading Excel, spreadsheet and PDF files needs Anvayah on our servers, which isn’t connected yet. For now, save the table as CSV or JSON, or try the sample table.'
+        parseMsg: code === 'backend' ? 'Reading Excel and spreadsheet files isn’t supported yet. For now, save the table as CSV or JSON, or try the sample table.'
           : code === 'empty' ? 'No rows were found in this file.'
           : 'This file couldn’t be read. Check that it’s a CSV or JSON table.',
       });
@@ -627,7 +632,7 @@ export default function StudioPage() {
               style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '40px 24px', border: `1.5px dashed ${drag ? '#2e5c36' : '#b9b5ae'}`, background: drag ? '#eef1ea' : 'transparent', textAlign: 'center', transition: 'background .2s, border-color .2s' }}>
               <svg width="60" height="60" viewBox="0 0 56 56" fill="none" stroke="#141414" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="22" width="40" height="26" rx="1.5" fill="#fbfaf7" /><rect x="34.6" y="30.6" width="13.4" height="8.6" fill="#e3ead9" stroke="none" /><path d="M8 30.6h40M8 39.2h40M21.3 22v26M34.6 22v26" /><path d="M28 3.5v13M22.5 11.5L28 17l5.5-5.5" stroke="#2e5c36" /></svg>
               <div style={{ fontSize: 24, lineHeight: 1.1, fontWeight: 500, letterSpacing: '-0.02em' }}>{drag ? 'Drop to add it' : 'Drop your table here'}</div>
-              <div style={{ maxWidth: '44ch', fontSize: 15, lineHeight: 1.5, color: '#5d5a54' }}>CSV, TSV or JSON. You can check the table before you predict. Excel, spreadsheet and PDF reading is coming soon.</div>
+              <div style={{ maxWidth: '44ch', fontSize: 15, lineHeight: 1.5, color: '#5d5a54' }}>CSV, TSV, JSON or PDF. You can check the table before you predict. Excel and spreadsheet reading is coming soon.</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 6 }}>
                 <button type="button" className="st-btn st-dark" onClick={() => fileRef.current?.click()}>Choose file</button>
                 <button type="button" className="st-btn st-light" onClick={sample}>Try a sample table</button>
@@ -649,12 +654,23 @@ export default function StudioPage() {
                     <div style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <span id="st-pm-lab" className="st-lab">Preview model</span>
                       <Dropdown id="pm" labelId="st-pm-lab" value="anvayah" onPick={() => {}}
-                        options={[{ key: 'anvayah', label: 'Anvayah', note: 'CSV, TSV and JSON for now; Excel, spreadsheets and PDF soon' }]} />
+                        options={[{ key: 'anvayah', label: 'Anvayah', note: 'CSV, TSV, JSON and PDF; Excel and spreadsheets soon' }]} />
                     </div>
-                    <button type="button" className="st-btn st-dark" onClick={preview} style={{ height: 48 }}><span>Preview table</span><Arrow /></button>
+                    {file.ext === 'pdf' && (
+                      <div style={{ flex: '0 0 96px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <label htmlFor="st-page" className="st-lab">Page</label>
+                        <input id="st-page" type="number" min={1} max={100000} step={1} value={cur.page} inputMode="numeric"
+                          onChange={(e) => patch(pid, { page: Math.min(100000, Math.max(1, Math.floor(Number(e.target.value)) || 1)) })}
+                          style={{ height: 48, padding: '0 12px', border: '1.5px solid #141414', background: '#f6f5f2', font: 'inherit', fontSize: 15 }} />
+                      </div>
+                    )}
+                    <button type="button" className="st-btn st-dark" onClick={preview} style={{ height: 48 }}><span>{file.ext === 'pdf' ? 'Parse table using Anvayah' : 'Preview table'}</span><Arrow /></button>
                   </div>
                 )}
-                {cur.parse === 'parsing' && <div role="status" className="st-note" style={{ fontSize: 14.5 }}><Dots /><span>Reading your file…</span></div>}
+                {cur.parse === 'idle' && file.ext === 'pdf' && (
+                  <div style={{ fontSize: 13.5, lineHeight: 1.5, color: '#5d5a54' }}>Anvayah reads the whole page as one table, so choose a page that holds only the table.</div>
+                )}
+                {cur.parse === 'parsing' && <div role="status" className="st-note" style={{ fontSize: 14.5 }}><Dots /><span>{file.ext === 'pdf' ? 'Anvayah is reading the page…' : 'Reading your file…'}</span></div>}
                 {cur.parse === 'loading' && <div role="status" className="st-note" style={{ fontSize: 14.5 }}><Dots /><span>Loading the table, its bake and its predictions…</span></div>}
                 {cur.parse === 'failed' && (
                   <div role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 16px', border: '1.5px solid #141414', background: '#f6f5f2', fontSize: 14.5, lineHeight: 1.5 }}>
