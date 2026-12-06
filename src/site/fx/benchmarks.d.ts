@@ -3,4 +3,5 @@ export type BenchmarksView = {
   show(page: number, dir?: number): void;
   destroy(): void;
 };
-export function mountBenchmarks(host: HTMLElement, data: unknown, opt?: { page?: number }): BenchmarksView;
+/** `bar`: where the slides' option dropdowns go (the page pins it with the tabs); without it they go above the slides. */
+export function mountBenchmarks(host: HTMLElement, data: unknown, opt?: { page?: number; bar?: HTMLElement }): BenchmarksView;

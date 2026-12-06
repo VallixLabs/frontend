@@ -61,11 +61,6 @@ const CSS = `.vxb{
 .vxb .key svg{width:auto;height:auto;display:inline-block;flex:none;overflow:visible}
 .vxb .note{font-family:var(--mono);font-size:9.5px;letter-spacing:.03em;color:var(--faint);line-height:1.6;max-width:820px}
 .vxb .ctrls{display:flex;gap:20px;flex-wrap:wrap;align-items:center}
-.vxb .seg{display:inline-flex;gap:3px;flex-wrap:wrap;align-items:center}
-.vxb .seg .lab{font-family:'Source Sans 3',system-ui,sans-serif;font-weight:600;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-right:6px}
-.vxb .seg button{font-family:var(--mono);font-size:11px;letter-spacing:.04em;background:none;border:1px solid transparent;color:var(--mid);padding:4px 9px;cursor:pointer;border-radius:2px}
-.vxb .seg button:hover{color:var(--ink)}
-.vxb .seg button[aria-pressed="true"]{border-color:var(--rule);background:var(--paper);color:var(--ink)}
 .vxb .pw{position:relative}
 .vxb svg{display:block;width:100%;height:auto;overflow:visible}
 .vxb .tip{position:absolute;pointer-events:none;background:var(--ink);color:#f4f2ee;font-family:var(--mono);font-size:11px;line-height:1.55;
@@ -123,12 +118,6 @@ const CSS = `.vxb{
 @media(max-width:1100px){.vxb .bp{grid-template-columns:minmax(0,1fr)}}
 
 .vxb .ctrls{display:flex;gap:14px 28px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
-.vxb .seg{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
-.vxb .seg .lab{font-family:'Source Sans 3',system-ui,sans-serif;font-weight:600;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mid);margin-right:4px}
-.vxb .seg button{font-family:'Source Sans 3',system-ui,sans-serif;font-size:14px;font-weight:500;letter-spacing:0;color:#141414;background:#f6f5f2;border:1px solid #d6d4ce;border-radius:999px;padding:7px 15px;cursor:pointer;transition:border-color .2s,color .2s,background .2s}
-.vxb .seg button:hover{border-color:#2e5c36;color:#2e5c36}
-.vxb .seg button[aria-pressed="true"]{background:#141414;border-color:#141414;color:#f6f5f2}
-.vxb .seg button[aria-pressed="true"]:hover{background:#2e5c36;border-color:#2e5c36;color:#f6f5f2}
 .vxb .chd .ctrls{margin:0}
 .vxb .desc{font-size:14.5px;color:var(--mid)}
 .vxb ul.stars{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mid);flex:1 1 320px}
@@ -137,7 +126,6 @@ const CSS = `.vxb{
 .vxb table.t tr.ours td{color:#2e5c36;border-bottom-color:#2e5c36}
 .vxb table.t tr.ours td.nm::before{background:#2e5c36}
 .vxb table.t tr.ours{background:rgba(46,92,54,.06)}
-.vxb .seg button{white-space:nowrap}
 .vxb .cft .key{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;font-family:'Source Sans 3',system-ui,sans-serif;font-size:13.5px;color:#141414;flex:1 1 300px}
 .vxb .cft .key span{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .vxb table.t tr.ours .best{background:#2e5c36;color:#f6f5f2}
@@ -175,9 +163,6 @@ const CSS_MORE = `
 `;
 
 const CSS_V1 = `
-.vxb .kpis{display:flex;flex-wrap:wrap;gap:10px 34px;margin:0 0 22px;font-size:14.5px;color:var(--mid);line-height:1.35}
-.vxb .kpis div{display:flex;flex-direction:column;max-width:200px}
-.vxb .kpis b{color:#2e5c36;font-weight:600;font-size:28px;letter-spacing:-.02em;line-height:1.1}
 .vxb table.t.grid{min-width:0}
 .vxb table.t.grid th.c{min-width:46px}
 .vxb table.t.grid td.h span{min-width:40px}
@@ -187,26 +172,28 @@ const CSS_V1 = `
 .vxb table.t td.bad{color:#a2553f;font-weight:600}
 .vxb table.t tr.sep td{border-top:1px solid var(--ink);color:var(--mid);font-family:var(--sans);font-size:12.5px;height:30px;text-align:left}
 .vxb .swatch{display:inline-block;width:12px;height:12px;vertical-align:-1px}
-@media(max-width:760px){.vxb .kpis{gap:10px 22px}.vxb .kpis b{font-size:23px}.vxb .kpis div{max-width:150px}
+@media(max-width:760px){
 .vxb table.t.grid th,.vxb table.t.grid td{padding:0 3px}.vxb table.t.grid th.c{min-width:30px}.vxb table.t.grid td.h span{min-width:26px;padding:0 3px}
 .vxb table.t.grid td.nm{min-width:96px;max-width:118px;padding-left:10px}}
 
-/* ---- carousel (the design's): one control bar per slide, slides swap in place ---- */
+/* ---- carousel (the design's): one control row per slide, slides swap in place. The page pins the tabs and the
+   control rows together under the site header (Benchmarks.tsx), so the options are dropdowns: one compact row. ---- */
 .vxb [hidden]{display:none !important}
-.vxb .bx-bar{position:sticky;top:64px;z-index:20;margin:0 0 30px;padding:14px 0 16px;background:rgba(246,245,242,.96);
-  /* full-bleed backdrop and bottom rule drawn with shadows, so nothing widens the page */
-  box-shadow:0 0 0 100vmax rgba(246,245,242,.96),0 1px 0 100vmax rgba(20,20,20,.1);clip-path:inset(0 -100vmax -1px)}
-.vxb .bx-bar-in{min-height:62px;display:flex;align-items:flex-end}
-.vxb .bx-ctrls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 34px;width:100%}
-.vxb .bx-ctrls .seg{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-.vxb .bx-ctrls .seg .lab{margin:0;font-size:10.5px;color:#5d5a54}
-.vxb .pills{display:flex;flex-wrap:wrap;gap:6px}
-.vxb .bx-ctrls .seg button{font-size:13.5px;padding:6px 14px}
-.vxb .bx-slide .sh{border-top:0;padding-top:0;margin-bottom:20px}
+.vxb .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.vxb .bx-ctrls{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:10px 16px;width:100%}
+.vxb .bx-dd{display:flex;flex-direction:column;gap:4px;min-width:0;flex:none}
+.vxb .bx-dd .lab{font-family:'Source Sans 3',system-ui,sans-serif;font-weight:600;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#6d6a64;padding-left:15px}
+.vxb .bx-dd select{appearance:none;-webkit-appearance:none;font-family:'Source Sans 3',system-ui,sans-serif;font-size:14.5px;font-weight:500;color:#141414;
+  background:#f6f5f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23141414' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;
+  border:1px solid #d6d4ce;border-radius:999px;padding:8px 36px 8px 15px;cursor:pointer;line-height:1.2;transition:border-color .2s,background-color .2s}
+.vxb .bx-dd select:hover{border-color:#2e5c36;background-color:#fbfaf8}
+.vxb .bx-dd select:focus-visible{outline:2px solid #2e5c36;outline-offset:2px}
+.vxb .bx-slide .sh{border-top:0;padding-top:0;margin:26px 0 20px}
 .vxb .bx-slide section.sec{margin-bottom:24px}
-.vxb .bx-slide .sh h2{font-size:clamp(30px,3.2vw,40px);letter-spacing:-.025em;margin:0 0 8px}
-/* phones: the leaderboard's options take several rows there, too much to keep pinned over the table */
-@media(max-width:700px){.vxb .bx-bar{position:static;padding:10px 0 12px;margin-bottom:22px}.vxb .bx-ctrls{gap:12px 20px}.vxb .bx-ctrls .seg button{font-size:13px;padding:5px 11px}}
+/* phones: the dropdowns stay one row and scroll sideways, so the pinned block stays short */
+@media(max-width:700px){.vxb .bx-ctrls{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px;width:auto;gap:10px}
+.vxb .bx-ctrls::-webkit-scrollbar{display:none}.vxb .bx-ctrls{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.vxb .bx-dd select{font-size:14px;padding:7px 32px 7px 13px}.vxb .bx-dd .lab{padding-left:13px}
+.vxb .bx-slide .sh{margin-top:20px}}
 `;
 
 const CSS_V2 = `
@@ -228,7 +215,6 @@ const CSS_V2 = `
 @media(max-width:900px){.vxb .diag{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.vxb .diag{grid-template-columns:1fr}}
 .vxb .loading{padding:48px 18px;text-align:center;color:var(--mid);font-size:14.5px}
-.vxb .kpis div.nr b{color:var(--mid)}
 `;
 
 const CSS_V3 = `
@@ -239,6 +225,9 @@ const CSS_V3 = `
 .vxb table.t.lbg th.c.sorted::after{content:""}
 .vxb table.t.lbg th.c.sorted b::after{content:" ↓"}
 .vxb table.t.lbg th.c b{font-weight:600}
+.vxb table.t th[data-s],.vxb table.t th[data-m]{cursor:pointer;transition:background-color .15s,color .15s}
+.vxb table.t th[data-s]:hover,.vxb table.t th[data-m]:hover{background:rgba(46,92,54,.09);color:var(--ink)}
+.vxb table.t th[data-s]:focus-visible,.vxb table.t th[data-m]:focus-visible{outline:2px solid #2e5c36;outline-offset:-2px}
 .vxb table.t.lbg td.c{text-align:center}
 .vxb table.t.lbg td.sc{background:rgba(20,20,20,.035)}
 .vxb table.t.lbg tr.ours td.sc{background:rgba(46,92,54,.1)}
@@ -255,21 +244,20 @@ const SEGS = [
   [['bench', 'Benchmark'], ['task', 'Task'], ['m', 'Labelled rows'], ['field', 'Models'], ['measure', 'Measure']],
 ];
 const BAR = p => `<div class="bx-ctrls" data-p="${p}" role="group" aria-label="${['Leaderboard', 'Accuracy', 'Calibration'][p]} options"${p ? ' hidden' : ''}>`
-  + SEGS[p].map(([k, l]) => `<div class="seg" data-k="${k}"><span class="lab">${l}</span><div class="pills"></div></div>`).join('') + '</div>';
+  + SEGS[p].map(([k, l]) => `<label class="bx-dd" data-k="${k}"><span class="lab">${l}</span><select></select></label>`).join('') + '</div>';
 const SWIPE = '<div class="swipe">Swipe the table for more columns →</div>';
 const CHART = `<div class="card">
         <div class="chd"><span class="desc" data-r="ctx"></span><span class="mono" data-r="ctx2"></span></div>
         <div class="cb"><div class="pw" data-r="w"><svg data-r="svg"></svg><div class="tip"></div></div></div>
         <div class="cft"><div class="key" data-r="key"></div><ul class="stars" data-r="notes"></ul></div>
       </div>`;
+const BARS = BAR(0) + BAR(1) + BAR(2);
 const HTML = `<div class="bx">
-  <div class="bx-bar"><div class="bx-bar-in">${BAR(0)}${BAR(1)}${BAR(2)}</div></div>
 
   <!-- ========== LEADERBOARD ========== -->
   <div class="bx-slide" data-p="0">
     <section class="sec" id="leaderboard">
-      <div class="sh"><h2>Leaderboard</h2><p>Every model sees the same labelled rows of each table (the context) and predicts the same 256 held-out rows, 30 times per table, at 8 to 1,024 labelled rows. Each cell is a model’s place at that number of rows: the models ordered by average rank, 1 = best. In-context models predict from the context without training on the table; “All models” adds the baselines trained on each table and the training foundation models.</p></div>
-      <div class="kpis" data-r="kpis"></div>
+      <div class="sh"><h2 class="sr">Leaderboard</h2><p>Every model sees the same labelled rows of each table (the context) and predicts the same 256 held-out rows, 30 times per table, at 8 to 1,024 labelled rows. Each cell is a model’s place at that number of rows: the models ordered by average rank, 1 = best. In-context models predict from the context without training on the table; “All models” adds the baselines trained on each table and the training foundation models.</p></div>
       <div class="card">
         <div class="chd"><span class="desc" data-r="ctx"></span><span class="mono" data-r="ctx2"></span></div>
         <div class="pw" data-r="w"><div class="tw"><table class="t lbg" data-r="lb"></table></div>${SWIPE}<div class="tip"></div></div>
@@ -281,7 +269,7 @@ const HTML = `<div class="bx">
   <!-- ========== ACCURACY ========== -->
   <div class="bx-slide" data-p="1" hidden>
     <section class="sec" id="accuracy">
-      <div class="sh"><h2>Accuracy</h2><p>How close the predictions are to the truth on the held-out rows: ROC-AUC, accuracy and log loss for classification; R², RMSE and CRPS for regression.</p></div>
+      <div class="sh"><h2 class="sr">Accuracy</h2><p>How close the predictions are to the truth on the held-out rows: ROC-AUC, accuracy and log loss for classification; R², RMSE and CRPS for regression.</p></div>
       ${CHART}
     </section>
   </div>
@@ -289,7 +277,7 @@ const HTML = `<div class="bx">
   <!-- ========== CALIBRATION ========== -->
   <div class="bx-slide" data-p="2" hidden>
     <section class="sec" id="calibration">
-      <div class="sh"><h2>Calibration</h2><p>Whether a model’s stated confidence matches how often it is right: expected calibration error and Brier score for classification; quantile calibration error and the coverage of the 90% interval for regression.</p></div>
+      <div class="sh"><h2 class="sr">Calibration</h2><p>Whether a model’s stated confidence matches how often it is right: expected calibration error and Brier score for classification; quantile calibration error and the coverage of the 90% interval for regression.</p></div>
       ${CHART}
       <div class="card">
         <div class="chd"><span class="desc" data-r="dctx"></span></div>
@@ -300,12 +288,14 @@ const HTML = `<div class="bx">
   </div>
 </div>`;
 
-/** Draw the benchmark into `host` on slide `opt.page` (0 Leaderboard, 1 Accuracy, 2 Calibration);
- *  returns { show(page, dir), destroy() }. */
+/** Draw the benchmark into `host` on slide `opt.page` (0 Leaderboard, 1 Accuracy, 2 Calibration), with each slide's
+ *  options in `opt.bar` (the page's pinned block) or, without one, above the slides; returns { show(page, dir), destroy() }. */
 export function mountBenchmarks(host, data, opt = {}) {
   if (host.dataset.mounted) return host.__bx; host.dataset.mounted = '1';
   if (!document.getElementById('vxb-style')) { const st = document.createElement('style'); st.id = 'vxb-style'; st.textContent = CSS + CSS_MORE + CSS_V1 + CSS_V2 + CSS_V3; document.head.appendChild(st); }
   host.classList.add('vxb'); host.innerHTML = HTML;
+  const barBox = document.createElement('div'); barBox.className = 'vxb'; barBox.innerHTML = BARS;
+  if (opt.bar) opt.bar.appendChild(barBox); else host.prepend(barBox);
 
 /* ================= helpers ================= */
 const NS='http://www.w3.org/2000/svg',GR='#2e5c36',INK='#141414',MID='#6d6a64',GREY='#b9b6ad',RULE='#dedbd4',PANEL='#f8f7f4';
@@ -313,7 +303,6 @@ const MONO='"IBM Plex Mono", ui-monospace, Menlo, monospace',SANS='"Source Sans 
 function S(t,a={},p){const e=document.createElementNS(NS,t);for(const k in a)if(a[k]!=null)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
 function T(p,x,y,s,a={}){const e=S('text',Object.assign({x,y,'font-family':MONO,'font-size':11.5,fill:MID},a),p);e.textContent=s;return e;}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const ord=n=>{const v=n%100;return n+((v>10&&v<14)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));};
 const pct=(v,d=1)=>v==null?'—':(v*100).toFixed(d)+'%';
 const f3=v=>v==null?'—':v.toFixed(3);
 const int=v=>v==null?'—':Math.round(v).toLocaleString('en-US');
@@ -332,7 +321,7 @@ const BL=k=>BENCH.find(b=>b[0]===k)[1];
 const TASKS=[['all','Both'],['classification','Classification'],['regression','Regression']];
 const taskTxt=t=>t==='all'?'both tasks':t;
 const FIELDS=[['in_context','In-context models'],['all','All models']];
-const fieldTxt=f=>f==='all'?'all models':'in-context models',among=f=>f==='all'?'among all models':'among the in-context models';
+const fieldTxt=f=>f==='all'?'all models':'in-context models';
 const GROUP={'in-context foundation model':'in-context','gradient-based (trained per table)':'trained per table','other classical (trained per table)':'trained per table','training foundation model':'training foundation model','GP-like':'GP-like'};
 // The measures (FRONTEND.source.md, pages 2 and 3), their direction and how they are written.
 const MET={
@@ -378,7 +367,7 @@ function runNotes(ids){const by={};ids.forEach(id=>{const n=(M[id]||{}).note;if(
 /* ================= controls: one state per slide ================= */
 // Defaults: the team's headline (32 labelled rows, the hero's), the in-context models, the headline measure of each page.
 const ST=[{bench:'overall',task:'all',field:'in_context',show:'place'},{bench:'overall',task:'classification',m:32,field:'in_context',measure:'auc'},{bench:'overall',task:'classification',m:32,field:'in_context',measure:'ece'}];
-const slides=[...host.querySelectorAll('.bx-slide')],bars=[...host.querySelectorAll('.bx-ctrls')];
+const slides=[...host.querySelectorAll('.bx-slide')],bars=[...barBox.querySelectorAll('.bx-ctrls')];
 const $=(p,k)=>slides[p].querySelector(`[data-r="${k}"]`);
 const msOf=s=>MS.filter(m=>cellOf(s,m,'avg_rank','in_context'));
 const measuresOf=(p,s)=>MEASURES[p-1].filter(k=>s.task==='all'||MET[k].task===s.task);
@@ -390,16 +379,15 @@ function normalize(p){const s=ST[p];if(!p)return;
   const ms=msOf(s);if(!ms.includes(s.m))s.m=ms.reduce((a,b)=>Math.abs(Math.log(b/s.m))<Math.abs(Math.log(a/s.m))?b:a);
   const me=measuresOf(p,s);if(!me.includes(s.measure))s.measure=me[0];}
 function renderBar(p){const o=options(p),s=ST[p];
-  bars[p].querySelectorAll('.seg').forEach(seg=>{const k=seg.dataset.k,box=seg.querySelector('.pills');box.innerHTML='';
-    o[k].forEach(([v,l])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.setAttribute('aria-pressed',v===s[k]?'true':'false');
-      b.onclick=()=>{if(s[k]===v)return;s[k]=v;normalize(p);renderBar(p);draw(p,true);};box.appendChild(b);});});}
+  bars[p].querySelectorAll('.bx-dd').forEach(dd=>{const k=dd.dataset.k,sel=dd.querySelector('select');sel.replaceChildren();
+    o[k].forEach(([v,l],i)=>{const op=document.createElement('option');op.value=String(i);op.textContent=l;op.selected=v===s[k];sel.appendChild(op);});
+    sel.onchange=()=>{const v=o[k][+sel.value][0];if(s[k]===v)return;s[k]=v;normalize(p);renderBar(p);draw(p,true);};});}
 
 /* ================= leaderboard: models × numbers of labelled rows ================= */
 let lbSort=32;
-function kpis(p,items){$(p,'kpis').innerHTML=items.map(([b,s,cls])=>`<div class="${cls||''}"><b>${b}</b><span>${s}</span></div>`).join('');}
 function drawLeaderboard(anim){const s=ST[0],tb=$(0,'lb'),elo=s.show==='elo';
   const cols=MS.map(m=>{const ar=cellOf(s,m,'avg_rank'),el=cellOf(s,m,'elo');return ar&&{m,n:ar.fieldSize,tables:ar.nTables,pl:data.place(ar),elo:new Map((el?el.rows:[]).map(r=>[r.model,r]))};}).filter(Boolean);
-  if(!cols.length){tb.innerHTML='';$(0,'ctx').textContent='No results for this choice';$(0,'ctx2').textContent='';kpis(0,[]);$(0,'notes').innerHTML='';return;}
+  if(!cols.length){tb.innerHTML='';$(0,'ctx').textContent='No results for this choice';$(0,'ctx2').textContent='';$(0,'notes').innerHTML='';return;}
   if(!cols.some(c=>c.m===lbSort))lbSort=(cols.find(c=>c.m===32)||cols[0]).m;
   const sc=cols.find(c=>c.m===lbSort),ids=[...new Set(cols.flatMap(c=>[...c.pl.keys()]))];
   const val=(c,id)=>elo?(c.elo.get(id)||{}).v??null:c.pl.get(id)??null;
@@ -409,13 +397,14 @@ function drawLeaderboard(anim){const s=ST[0],tb=$(0,'lb'),elo=s.show==='elo';
   const best=cols.map(c=>{const vs=ids.map(id=>val(c,id)).filter(v=>v!=null);return vs.length?(elo?Math.max(...vs):Math.min(...vs)):null;});
   const anchor=s.field==='all'?'random forest = 1,000':'1,000 = the in-context models’ average';
   let h=`<thead><tr><th class="grp"></th><th class="grp" colspan="${cols.length}">Labelled rows</th></tr><tr><th class="l">Model</th>`+
-    cols.map(c=>`<th class="c${c.m===lbSort?' sorted':''}" data-m="${c.m}" title="Sort by ${c.m.toLocaleString()} labelled rows"><b>${c.m.toLocaleString()}</b><small>${c.tables} tables</small></th>`).join('')+'</tr></thead><tbody>';
+    cols.map(c=>`<th class="c${c.m===lbSort?' sorted':''}" data-m="${c.m}" tabindex="0" aria-sort="${c.m===lbSort?(elo?'descending':'ascending'):'none'}" title="Sort by ${c.m.toLocaleString()} labelled rows"><b>${c.m.toLocaleString()}</b><small>${c.tables} tables</small></th>`).join('')+'</tr></thead><tbody>';
   ids.forEach(id=>{const g=s.field==='all'&&id!==V?GROUP[(M[id]||{}).group]||'':'';
     h+=`<tr class="${id===V?'ours':''}"><td class="nm l"${(M[id]||{}).note?` title="${esc(M[id].note)}"`:''}>${esc(nm(id))}${g?`<small>${esc(g)}</small>`:''}</td>`+
       cols.map((c,j)=>{const v=val(c,id),cls=`c${c.m===lbSort?' sc':''}`;if(v==null)return `<td class="${cls} na">–</td>`;
         const t=elo?int(v):v;return `<td class="${cls}" data-id="${esc(id)}" data-m="${c.m}">${v===best[j]?`<span class="best">${t}</span>`:t}</td>`;}).join('')+'</tr>';});
   tb.innerHTML=h+'</tbody>';
-  tb.querySelectorAll('th[data-m]').forEach(t=>t.onclick=()=>{lbSort=+t.dataset.m;drawLeaderboard(true);});
+  tb.querySelectorAll('th[data-m]').forEach(t=>{t.onclick=()=>{lbSort=+t.dataset.m;drawLeaderboard(true);tb.querySelector(`th[data-m="${lbSort}"]`)?.focus({preventScroll:true});};
+    t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t.click();}};});
   // hover over a cell: its place, and its Elo with the 95% interval (FRONTEND.source.md)
   const w=$(0,'w'),tip=w.querySelector('.tip');
   tb.onmousemove=ev=>{const td=ev.target.closest('td[data-id]');if(!td){tip.style.opacity=0;return;}
@@ -424,11 +413,6 @@ function drawLeaderboard(anim){const s=ST[0],tb=$(0,'lb'),elo=s.show==='elo';
   tb.onmouseleave=()=>tip.style.opacity=0;
   $(0,'ctx').textContent=`${BL(s.bench)} · ${taskTxt(s.task)} · ${elo?`Elo (${anchor})`:'place by average rank'}`;
   $(0,'ctx2').textContent=`${sc.n} ${fieldTxt(s.field)} at ${lbSort.toLocaleString()} rows`;
-  // headline numbers at the sorted column
-  const vp=sc.pl.get(V),ve=sc.elo.get(V),first=ids.filter(id=>id!==V).sort((a,b)=>(sc.pl.get(a)??Infinity)-(sc.pl.get(b)??Infinity))[0],fe=first&&sc.elo.get(first);
-  kpis(0,[vp!=null?[`${ord(vp)} of ${sc.n}`,`valli’s place ${among(s.field)} at ${lbSort.toLocaleString()} labelled rows`]:['not run',`valli has no result at ${lbSort.toLocaleString()} rows here`,'nr'],
-    ve&&[int(ve.v),`valli’s Elo${ve.lo!=null?` (95% interval ${int(ve.lo)} to ${int(ve.hi)})`:''}; ${anchor}`],
-    first&&[fe?int(fe.v):'—',`${esc(nm(first))}’s Elo, the best other model (${ord(sc.pl.get(first))})`]].filter(Boolean));
   $(0,'notes').innerHTML=li([
     'Place: on every held-out split each model is ranked among the models shown (1 = best); the ranks are averaged, and the models are numbered by that average (tied averages share a place). Click a column to sort by it.',
     `Elo: one rating per model from every head-to-head comparison on the same held-out rows (lower log loss or CRPS wins); ${anchor}. A 100-point gap means the higher model wins about 64% of the comparisons. Hover over a cell for its Elo and 95% interval.`,
@@ -550,7 +534,7 @@ const ro=new ResizeObserver(()=>{markOverflow();if(page>0&&Math.abs(slides[page]
 
   const api = host.__bx = {
     show,
-    destroy() { alive = false; ro.disconnect(); host.innerHTML = ''; host.classList.remove('vxb'); delete host.dataset.mounted; delete host.__bx; },
+    destroy() { alive = false; ro.disconnect(); barBox.remove(); host.innerHTML = ''; host.classList.remove('vxb'); delete host.dataset.mounted; delete host.__bx; },
   };
   return api;
 }

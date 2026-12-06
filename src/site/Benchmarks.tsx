@@ -8,7 +8,8 @@ import type { BenchmarksView } from './fx/benchmarks';
  * "Benchmarks", ported from the Claude Design file `Benchmarks.dc.html`: a row of tabs over the benchmark, drawn by
  * the design's benchmarks.js from the valli team's benchmark files (data/benchmarks/grid/*.csv, read by benchdata.ts).
  * A tab swaps its slide in place, as do ← and →; the URL hash names the slide (#leaderboard, #accuracy,
- * #calibration), so a link can open one.
+ * #calibration), so a link can open one. The open tab is the page's heading: it grows, with a wobble, when chosen.
+ * The tabs and the open slide's option dropdowns stay pinned under the site header while the rest scrolls.
  */
 
 const pad = 'clamp(16px, 4vw, 56px)';
@@ -26,6 +27,7 @@ export default function Benchmarks() {
   const viewRef = useRef<BenchmarksView | null>(null);
   const benchRef = useRef<HTMLDivElement>(null);
   const carRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLElement>(null);
 
@@ -65,7 +67,7 @@ export default function Benchmarks() {
     // }).catch((e) => console.error(e));
     Promise.all([import('./fx/benchmarks.js'), import('./benchdata').then((D) => D.loadBenchmarks())]).then(([B, data]) => {
       if (!alive || !benchRef.current) return;
-      viewRef.current = B.mountBenchmarks(benchRef.current, data, { page: pageRef.current });
+      viewRef.current = B.mountBenchmarks(benchRef.current, data, { page: pageRef.current, bar: barRef.current ?? undefined });
     }).catch((e) => console.error(e));
     import('./fx/vine-art.js').then((V) => { if (alive && footerRef.current) kills.push(V.footerVines(footerRef.current)); }).catch((e) => console.error(e));
 
@@ -108,13 +110,16 @@ export default function Benchmarks() {
 
       <section id="benchmarks" aria-roledescription="carousel" aria-label="Benchmarks" style={{ padding: `8px ${pad} clamp(64px, 8vw, 110px)` }}>
         <div ref={carRef} style={{ maxWidth: 1300, margin: '0 auto' }}>
-          <div ref={tabsRef} className="bx-steps" role="tablist" aria-label="Benchmark pages">
-            {PAGES.map((p, i) => (
-              <button key={p.key} type="button" role="tab" className={'bx-step' + (i === page ? ' on' : '')} aria-selected={i === page} aria-controls="benchmarks"
-                tabIndex={i === page ? 0 : -1} onClick={() => go(i)}>
-                <span className="bx-lbl">{p.label}</span>
-              </button>
-            ))}
+          <div className="bx-sticky">
+            <div ref={tabsRef} className="bx-steps" role="tablist" aria-label="Benchmark pages">
+              {PAGES.map((p, i) => (
+                <button key={p.key} type="button" role="tab" className={'bx-step' + (i === page ? ' on' : '')} aria-selected={i === page} aria-controls="benchmarks"
+                  tabIndex={i === page ? 0 : -1} onClick={() => go(i)}>
+                  <span className="bx-lbl">{p.label}</span>
+                </button>
+              ))}
+            </div>
+            <div ref={barRef} />
           </div>
           <div ref={benchRef} style={{ minHeight: 400 }} />
         </div>

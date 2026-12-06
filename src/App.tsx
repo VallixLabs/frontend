@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
 import Home from './site/Home';
@@ -7,6 +8,9 @@ import Playground from './site/Playground';
 import Research from './site/Research';
 import Benchmarks from './site/Benchmarks';
 import WhoWeAre from './site/WhoWeAre';
+
+/** The chart library's gallery, on the dev server only (not in the production build). */
+const ChartGallery = import.meta.env.DEV ? lazy(() => import('./site/charts/Gallery')) : null;
 
 /**
  * The landing page, "Who we are", research, benchmarks, the playground, the sign-in page at /login ("Get access") and the Studio behind it.
@@ -24,6 +28,7 @@ export default function App() {
         <Route path="/login" element={<SignInPage />} />
         <Route path="/studio" element={<StudioPage />} />
         <Route path="/workbench" element={<AfterSignIn />} />
+        {ChartGallery && <Route path="/charts" element={<Suspense fallback={null}><ChartGallery /></Suspense>} />}
         <Route path="*" element={<Home />} />
       </Routes>
     </BrowserRouter>
