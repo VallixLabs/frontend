@@ -95,10 +95,9 @@ const CSS = `
 .vxb .bx-legend i.gd{background:var(--green)}
 .vxb .bx-legend i.od{background:#b5b1aa;box-shadow:inset 0 0 0 1px #8f8b84}
 .vxb .bx-legend i.ring{width:10px;height:10px;background:#fbfaf8;box-shadow:inset 0 0 0 1.3px var(--ink)}
-.vxb .bx-metric{margin-top:22px}
 .vxb .bx-chart{position:relative;margin-top:16px;min-width:0}
 .vxb .bx-chart svg{display:block;overflow:visible;-webkit-user-select:none;user-select:none}
-.vxb .bx-two{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:28px 48px;margin-top:20px;align-items:start}
+.vxb .bx-two{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:28px 48px;margin-top:24px;align-items:start}
 .vxb .bx-two .bx-chart{margin-top:0}
 .vxb .bx-side .bx-legend{margin:0 0 6px}
 @media (max-width:960px){.vxb .bx-two{grid-template-columns:minmax(0,1fr)}.vxb .bx-side{order:-1}}
@@ -151,7 +150,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const fmtInt = v => Math.round(v).toLocaleString('en-US');
 const fmtVal = (v, d) => d === 0 ? fmtInt(v) : v.toFixed(d);
 function niceStep(span, n) { const raw = (span || 1) / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
-function fmtTick(v, step) { const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9)); return d === 0 ? fmtInt(v) : String(+v.toFixed(d)); }
+function fmtTick(v, step) { if (Math.abs(v) < step * 1e-6) v = 0; const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9)); return d === 0 ? fmtInt(v) : String(+v.toFixed(d)); }
 const fmtFor = M => M.pct ? v => (v * 100).toFixed(M.d) + '%' : v => fmtVal(v, M.d);
 const tickFor = M => M.pct ? (v, step) => fmtTick(v * 100, step * 100) + '%' : fmtTick;
 const fmtParams = v => v >= 1e9 ? +(v / 1e9).toPrecision(2) + 'B' : +(v / 1e6).toPrecision(3) + 'M';
@@ -709,6 +708,8 @@ function valliView(ctrlHost, B, onUpdate) {
       } else {
         out.push(ctl('Task', dropdown({ options: [{ v: 'cls', l: 'Classification' }, { v: 'reg', l: 'Regression' }], value: st.task, aria: 'Task', onChange: v => { st.task = v; st.sort[1] = st.sort[2] = null; V.update(); } }), 'task'));
         out.push(ctl('Labelled rows (context)', dropdown({ options: C.map((c, i) => ({ v: i, l: fmtInt(c) })), value: st.ctx, aria: 'Labelled rows', onChange: v => { st.ctx = v; st.sort[1] = st.sort[2] = null; V.update(); } }), 'ctx'));
+        const kind = p === 1 ? 'acc' : 'cal', list = METRICS[kind][st.task], cur = list.find(x => x.k === st[kind][st.task]) || list[0];
+        out.push(ctl('Metric', dropdown({ options: metricOptions(list), value: cur.k, aria: 'Metric', onChange: v => { st[kind][st.task] = v; st.sort[p] = null; V.update(); } }), 'metric'));
       }
       return out;
     },
@@ -743,8 +744,6 @@ function valliView(ctrlHost, B, onUpdate) {
       .filter(Boolean).sort((a, b) => K(a.mean) - K(b.mean));
     const nT = data.nTables[ci];
     s.append(el('h3', { class: 'bx-title' }, `${TASKN[t]} ${kind === 'acc' ? 'accuracy' : 'calibration'} · ${B0.label} · ${fmtInt(C[ci])} labelled rows${nT ? ` · ${nT} tables` : ''} · ${rows.length} models`));
-    s.append(ctl(st.view === 'graph' ? 'Chart metric' : 'Metric', dropdown({ options: metricOptions(list), value: M.k, aria: 'Metric',
-      onChange: v => { st[kind][t] = v; st.sort[page] = null; V.render(page, true); } }), 'metric', 'bx-metric'));
     if (st.view === 'graph') {
       const two = el('div', { class: 'bx-two' }), fbox = el('div', { class: 'bx-chart' }), side = el('div', { class: 'bx-side' }), lbox = el('div', { class: 'bx-chart' });
       side.append(legend([['v', nameOf(OURS)], ['o', 'every other model']]), lbox); two.append(fbox, side); s.append(two);
@@ -819,7 +818,8 @@ function valliView(ctrlHost, B, onUpdate) {
 function anvayahView(ctrlHost, D, onUpdate) {
   const CO = D.corpora, P = D.systems, OURS = (P.find(s => s.ours) || P[0]).id, ourName = P.find(s => s.id === OURS).name;
   const MET = ANV_METRICS.filter(x => D.metrics.includes(x.k));
-  const st = { view: 'graph', lb: MET[0].k, corpus: 0, metric: MET[0].k, sort: [null, null] };
+  const LBM = MET.find(x => x.k === 'cell') || MET[0];   // the Leaderboard's one measure
+  const st = { view: 'graph', corpus: 0, metric: MET[0].k, sort: [null, null] };
   const val = (c, k, id) => D.score(c.key, k, id);
   let V = null;
 
@@ -827,8 +827,10 @@ function anvayahView(ctrlHost, D, onUpdate) {
     pages: ANV_PAGES, onUpdate,
     controls(p) {
       const out = [viewToggle(st, V)];
-      if (p === 0) out.push(ctl(st.view === 'graph' ? 'Metric' : 'Show in cells', dropdown({ options: MET.map(x => ({ v: x.k, l: x.l })), value: st.lb, aria: 'Metric', onChange: v => { st.lb = v; st.sort[0] = null; V.update(); } }), 'cells'));
-      else out.push(ctl('Benchmark', dropdown({ options: CO.map((c, i) => ({ v: i, l: c.label })), value: st.corpus, aria: 'Benchmark', onChange: v => { st.corpus = v; st.sort[1] = null; V.update(); } }), 'bench'));
+      if (p === 1) {
+        out.push(ctl('Benchmark', dropdown({ options: CO.map((c, i) => ({ v: i, l: c.label })), value: st.corpus, aria: 'Benchmark', onChange: v => { st.corpus = v; st.sort[1] = null; V.update(); } }), 'bench'));
+        out.push(ctl('Metric', dropdown({ options: metricOptions(MET), value: st.metric, aria: 'Metric', onChange: v => { st.metric = v; st.sort[1] = null; V.update(); } }), 'metric'));
+      }
       return out;
     },
     slide(i, s, anim, add) { if (i === 0) leader(s, add); else accuracy(s, add); },
@@ -836,7 +838,7 @@ function anvayahView(ctrlHost, D, onUpdate) {
 
   // graph: one size-against-score chart per benchmark; table: every system on every benchmark
   function leader(s, add) {
-    const M = MET.find(x => x.k === st.lb) || MET[0], fmt = fmtFor(M), tick = tickFor(M);
+    const M = LBM, fmt = fmtFor(M), tick = tickFor(M);
     if (st.view === 'graph') {
       s.append(el('h3', { class: 'bx-title' }, `${M.l} against model size`));
       s.append(legend([['gd', ourName], ['ring', 'every other system'], ['bx-step-ln', 'best other system at or below each size']]));
@@ -864,9 +866,7 @@ function anvayahView(ctrlHost, D, onUpdate) {
     const c = CO[st.corpus] || CO[0], M = MET.find(x => x.k === st.metric) || MET[0], fmt = fmtFor(M), tick = tickFor(M), K = keyOf(M);
     const rows = P.map(p => { const v = val(c, M.k, p.id); return v ? { id: p.id, name: p.name, ours: p.ours, mean: v[0], lo: v[1], hi: v[2] } : null; })
       .filter(Boolean).sort((a, b) => K(a.mean) - K(b.mean));
-    s.append(el('h3', { class: 'bx-title' }, `Table structure · ${c.label} · ${fmtInt(c.tables)} tables · ${rows.length} systems`));
-    s.append(ctl(st.view === 'graph' ? 'Chart metric' : 'Metric', dropdown({ options: metricOptions(MET), value: M.k, aria: 'Metric',
-      onChange: v => { st.metric = v; st.sort[1] = null; V.render(1, true); } }), 'metric', 'bx-metric'));
+    s.append(el('h3', { class: 'bx-title' }, 'Table structure'));
     if (st.view === 'graph') {
       const two = el('div', { class: 'bx-two' }), fbox = el('div', { class: 'bx-chart' }), side = el('div', { class: 'bx-side' }), sbox = el('div', { class: 'bx-chart' });
       side.append(legend([['gd', ourName], ['od', 'every other system']]), sbox); two.append(fbox, side); s.append(two);
