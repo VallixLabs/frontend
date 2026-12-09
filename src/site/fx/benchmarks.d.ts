@@ -1,7 +1,15 @@
+import type { BenchData } from '../benchdata';
+import type { AnvData } from '../anvayahdata';
+
+export type Product = 'valli' | 'anvayah';
 export type BenchmarksView = {
-  /** Show slide `page` (0 Leaderboard, 1 Accuracy, 2 Calibration), in place. */
+  product: Product | null;
+  page: number;
+  setProduct(product: Product, page?: number): void;
   show(page: number): void;
   destroy(): void;
 };
-/** `bar`: where the slides' option dropdowns go (the page pins it with the tabs); without it they go above the slides. */
-export function mountBenchmarks(host: HTMLElement, data: unknown, opt?: { page?: number; bar?: HTMLElement }): BenchmarksView;
+export const PRODUCT_PAGES: Record<Product, string[]>;
+export function mountBenchmarks(host: HTMLElement, opt: {
+  product: Product; page?: number; ctrlHost?: HTMLElement; valli: () => Promise<BenchData>; anvayah: () => Promise<AnvData>;
+}): BenchmarksView;

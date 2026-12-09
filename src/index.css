@@ -77,35 +77,39 @@ input::placeholder { color: #8f8b84; }
   .vx-paper-fig img { position: static !important; display: block; width: 100% !important; height: auto !important; max-height: 320px; }
 }
 
-/* Benchmarks (design: Benchmarks.dc.html): the page's tabs, Leaderboard — Every setting — Loss — Choices; the active
-   one is underlined under its words only. On phones the row scrolls sideways when it does not fit. */
-.bx-sticky { position: sticky; top: 64px; z-index: 20; padding: 2px 0 14px; background: #f6f5f2;
-  /* full-bleed opaque backdrop and bottom rule drawn with shadows, so nothing widens the page or shows through */
-  box-shadow: 0 0 0 100vmax #f6f5f2, 0 1px 0 100vmax rgba(20,20,20,.09); clip-path: inset(0 -100vmax -1px); }
-.bx-steps { position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 4px; min-height: 66px; margin: 0 0 8px; }
-.bx-step { flex: none; display: inline-grid; align-items: end; justify-items: center; padding: 8px min(14px, 1vw); border: 0; background: none; font: inherit; color: #8f8b84; white-space: nowrap; cursor: pointer; transition: color .2s; }
-.bx-step:hover { color: #141414; }
-.bx-step.on { color: #141414; cursor: default; }
-/* each tab's slot is as wide and tall as its label in the large size (the hidden .bx-sz), so when the open tab's text
-   enlarges smoothly (ease-out), no tab and nothing below moves */
-.bx-step .bx-lbl, .bx-step .bx-sz { grid-area: 1 / 1; font-weight: 500; line-height: 1.1; }
-.bx-step .bx-sz { visibility: hidden; font-size: min(48px, 3.4vw); letter-spacing: -0.035em; }
-.bx-step .bx-lbl { font-size: 17px; letter-spacing: 0;
-  transition: font-size .45s cubic-bezier(.22, .61, .36, 1), letter-spacing .45s cubic-bezier(.22, .61, .36, 1); }
-.bx-step.on .bx-lbl { font-size: min(48px, 3.4vw); letter-spacing: -0.035em; }
-/* the rule between tabs, level with the middle of the small labels */
-.bx-sep { flex: none; width: min(28px, 2vw); height: 1px; margin: 0 min(4px, .3vw) 17px; background: #cfccc5; }
-.bx-step:focus-visible { outline: 2px solid #2e5c36; outline-offset: -3px; }
-@media (prefers-reduced-motion: reduce) { .bx-step .bx-lbl { transition: none; } }
+/* Benchmarks (design: Benchmarks.dc.html). The product switch sits inside the heading, "Measurement for ( valli |
+   Anvayah )", sized in em so it scales with the heading. */
+.bx-prod { position: relative; top: -.1em; display: inline-flex; vertical-align: baseline; gap: .04em; margin-left: .05em; padding: .07em; border: 1.5px solid #d7d4cd; border-radius: 999px; background: #fbfaf8; }
+.bx-prod-b { padding: .1em .42em .05em; border: 0; border-radius: 999px; background: none; font: inherit; font-size: .8em; line-height: 1.12; letter-spacing: -0.03em; color: #8f8b84; cursor: pointer; transition: background .3s, color .3s; }
+.bx-prod-b:not(.on):hover { color: #141414; }
+.bx-prod-b.on { background: #2e5c36; color: #f6f5f2; cursor: default; }
+.bx-prod-b:focus-visible { outline: 2px solid #2e5c36; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .bx-prod-b { transition: none; } }
+/* the pinned head: the product's page tabs and that page's selections; the paper colour runs edge to edge without
+   widening the page (border-image), and fades out below */
+.bx-head { position: sticky; top: 64px; z-index: 30; padding: 16px 0 14px; border-image: conic-gradient(#f6f5f2 0 0) fill 0 / 0 / 0 100vmax; }
+.bx-head::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; background: linear-gradient(#f6f5f2, rgba(246,245,242,0)); pointer-events: none; }
+/* page tabs: the open page is the big heading; each slot keeps the size of its big label (the hidden .bx-ghost), so
+   when the open tab's text enlarges smoothly no tab and nothing below moves */
+.bx-steps { display: flex; justify-content: center; align-items: baseline; margin: 0 0 20px; }
+.bx-step { position: relative; display: inline-grid; align-items: baseline; justify-items: center; padding: 0; border: 0; background: none; font-family: inherit; font-size: clamp(30px, 3.4vw, 48px); line-height: 1.1; color: #8f8b84; cursor: pointer; }
+.bx-step > span { grid-area: 1 / 1; white-space: nowrap; }
+.bx-ghost { visibility: hidden; font-size: 1em; font-weight: 500; letter-spacing: -0.025em; }
+.bx-lbl { font-size: 17px; font-weight: 400; letter-spacing: 0; transition: font-size .45s cubic-bezier(.2,.7,.2,1), letter-spacing .45s, color .25s; }
+.bx-step:hover .bx-lbl { color: #141414; }
+.bx-step.on { cursor: default; }
+.bx-step.on .bx-lbl { font-size: 1em; font-weight: 500; letter-spacing: -0.025em; color: #141414; }
+.bx-step + .bx-step { margin-left: 72px; }
+.bx-step + .bx-step::before { content: ""; position: absolute; right: calc(100% + 22px); bottom: .33em; width: 28px; height: 1px; background: #cfccc5; }
+.bx-step:focus-visible { outline: 2px solid #2e5c36; outline-offset: 4px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .bx-lbl { transition: none; } }
+@media (max-width: 700px) { .bx-head { position: static; } }
+/* phones: sizes follow the screen width, so every tab keeps its slot and the row fits without scrolling */
 @media (max-width: 560px) {
-  .bx-sticky { padding-bottom: 12px; }
-  .bx-steps { justify-content: flex-start; justify-content: safe center; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 6px; padding: 0 16px; min-height: 40px; }
-  .bx-steps::-webkit-scrollbar { display: none; }
-  /* phones: sizes follow the screen width so all four tabs fit in one row that never scrolls */
-  .bx-step { padding: 6px 1vw; }
-  .bx-step .bx-lbl { font-size: 3.4vw; }
-  .bx-step.on .bx-lbl, .bx-step .bx-sz { font-size: 4.1vw; }
-  .bx-sep { width: 2vw; margin: 0 .6vw calc(6px + 1.8vw); }
+  .bx-step { font-size: 5vw; }
+  .bx-lbl { font-size: 3.6vw; }
+  .bx-step + .bx-step { margin-left: 7vw; }
+  .bx-step + .bx-step::before { right: calc(100% + 2.2vw); width: 2.6vw; }
 }
 
 /* Landing tree on phones and portrait tablets: the heading sits at the top and the explanation boxes at the

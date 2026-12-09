@@ -52,7 +52,7 @@ export type BenchData = {
 };
 
 /** RFC 4180 CSV (quoted fields allowed) -> rows of fields; the first row is the header. */
-function rowsOf(text: string): string[][] {
+export function rowsOf(text: string): string[][] {
   // The large files have no quotes: splitting is then exact and much faster than the character loop.
   if (!text.includes('"')) return text.split(/\r?\n/).filter((l) => l !== '').map((l) => l.split(','));
   const rows: string[][] = [];
@@ -75,7 +75,7 @@ function rowsOf(text: string): string[][] {
 }
 
 /** Column positions by name; refuses a file without the expected columns. */
-function columns(head: string[], need: string[], file: string): Record<string, number> {
+export function columns(head: string[], need: string[], file: string): Record<string, number> {
   const missing = need.filter((k) => !head.includes(k));
   if (missing.length) throw new Error(`${file} without the columns ${missing.join(', ')}`);
   return Object.fromEntries(need.map((k) => [k, head.indexOf(k)]));
