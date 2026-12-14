@@ -89,7 +89,9 @@ function leaf(parent, s, side, size, rnd, l) {
   g.style.transform = `scale(0) rotate(${side * -40}deg)`; g.style.transition = 'transform .9s cubic-bezier(.25,1.35,.45,1)';
   return { l, on: false, toggle: on => { g.style.transform = on ? 'scale(1) rotate(0deg)' : `scale(0) rotate(${side * -40}deg)`; } };
 }
-function dash(el, dur, delay = 0, ease = 'cubic-bezier(.3,.6,.2,1)') { const L = el.getTotalLength(); el.style.strokeDasharray = L + ' ' + (L + 4); el.style.strokeDashoffset = L; el.style.transition = `stroke-dashoffset ${dur}s ${ease} ${delay}s`; return on => { el.style.strokeDashoffset = on ? 0 : L; }; }
+// getTotalLength styles the path fully drawn; the hidden dash is committed (the getComputedStyle read) before the
+// transition goes on, or the path would animate from drawn to hidden as soon as it is made
+function dash(el, dur, delay = 0, ease = 'cubic-bezier(.3,.6,.2,1)') { const L = el.getTotalLength(); el.style.strokeDasharray = L + ' ' + (L + 4); el.style.strokeDashoffset = L; void getComputedStyle(el).strokeDashoffset; el.style.transition = `stroke-dashoffset ${dur}s ${ease} ${delay}s`; return on => { el.style.strokeDashoffset = on ? 0 : L; }; }
 function tendril(parent, s, side, rnd, l) {
   const nx = s.nx * -side, ny = s.ny * -side; let cx = s.x + nx * s.w * 0.5, cy = s.y + ny * s.w * 0.5;
   let d = 'M' + f(cx) + ' ' + f(cy); const turns = 2.2 + rnd() * 1.4, len = 9 + rnd() * 9, N = 40; let a = Math.atan2(ny, nx) + side * 0.5;
