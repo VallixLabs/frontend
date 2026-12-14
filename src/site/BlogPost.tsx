@@ -108,7 +108,7 @@ function PostPage({ post, next }: { post: Post; next: Post }) {
       <article>
         <section className="bl-hero" id="top">
           <div className="bl-wrap">
-            <Link className="bl-back" to="/research#blog">{back}Research · Blog</Link>
+            <Link className="bl-back" to="/research#blog">{back}Research</Link>
             <div className="bl-kicker">Blog · {post.topic}</div>
             <h1 className="bl-title">{post.title}</h1>
             <div className="bl-meta"><b>Vallix Labs</b><i /><span>{post.date}</span><i /><span>{post.minutes} min read</span></div>

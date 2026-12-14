@@ -6,8 +6,8 @@ import { usePageMeta } from './seo';
 import posts from './data/blog/posts.json';
 
 /**
- * "Research", ported from the Claude Design file `Research.dc.html`: the list of papers, then the blog (each post opens
- * at /blog/<slug>, BlogPost.tsx). The benchmark has its own page, Benchmarks.tsx (design: Benchmarks.dc.html).
+ * "Research", ported from the Claude Design file `Research.dc.html`: the blog (each post opens at /blog/<slug>,
+ * BlogPost.tsx), then the list of papers, oldest first. The benchmark has its own page, Benchmarks.tsx (design: Benchmarks.dc.html).
  */
 
 const pad = 'clamp(16px, 4vw, 56px)';
@@ -44,7 +44,8 @@ export default function Research() {
     return () => { alive = false; kills.forEach((k) => k()); };
   }, []);
 
-  const papers = [...PAPERS].sort((a, b) => b.year - a.year);
+  // oldest first
+  const papers = [...PAPERS].sort((a, b) => b.year - a.year).reverse();
 
   return (
     <div style={{ fontFamily: "'Source Sans 3', system-ui, sans-serif", color: '#141414', background: '#f6f5f2', minHeight: '100vh' }}>
@@ -57,7 +58,30 @@ export default function Research() {
         </div>
       </section>
 
-      <section id="papers" style={{ padding: `36px ${pad} clamp(64px, 7vw, 96px)`, scrollMarginTop: 84 }}>
+      <section id="blog" style={{ padding: `36px ${pad} clamp(64px, 7vw, 96px)`, scrollMarginTop: 64 }}>
+        <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+          <div style={{ paddingBottom: 24, borderBottom: '1px solid #141414' }}>
+            <h2 style={{ margin: 0, fontSize: 'clamp(30px, 3.4vw, 46px)', lineHeight: 1.05, fontWeight: 500, letterSpacing: '-0.03em' }}>Blog</h2>
+          </div>
+          {/* laid out like the papers above: the cover in the same frame, the title as the link */}
+          <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
+            {posts.map((p) => (
+              <li key={p.slug} className="vx-paper-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 220px) minmax(0, 1fr)', gap: 28, alignItems: 'center', padding: '28px 0', borderBottom: '1px solid #e0ded8' }}>
+                <Link to={`/blog/${p.slug}`} tabIndex={-1} aria-hidden="true" className="vx-paper-fig" style={{ position: 'relative', display: 'block', width: '100%', aspectRatio: '4 / 3', background: '#fff', border: '1px solid #dfddd7', overflow: 'hidden' }}>
+                  <img src={p.cover.src} alt="" loading="lazy" decoding="async" width={p.cover.width} height={p.cover.height} style={{ position: 'absolute', inset: 8, width: 'calc(100% - 16px)', height: 'calc(100% - 16px)', objectFit: 'contain' }} />
+                </Link>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+                  <Link to={`/blog/${p.slug}`} className="vx-paper-title" style={{ fontSize: 20, lineHeight: 1.35, fontWeight: 600, letterSpacing: '-0.01em', textWrap: 'pretty' }}>{p.title}</Link>
+                  <div style={{ fontSize: 15, lineHeight: 1.5, color: '#4c4a45' }}>{p.dek}</div>
+                  <div style={{ fontSize: 15, lineHeight: 1.5, color: '#6c6963', fontStyle: 'italic' }}>{p.topic} · {p.date} · {p.minutes} min read</div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section id="papers" style={{ padding: `0 ${pad} clamp(96px, 11vw, 150px)`, scrollMarginTop: 64 }}>
         <div style={{ maxWidth: 1200, margin: '0 auto' }}>
           <div style={{ paddingBottom: 24, borderBottom: '1px solid #141414' }}>
             <h2 style={{ margin: 0, fontSize: 'clamp(30px, 3.4vw, 46px)', lineHeight: 1.05, fontWeight: 500, letterSpacing: '-0.03em' }}>Papers</h2>
@@ -78,25 +102,6 @@ export default function Research() {
               </li>
             ))}
           </ol>
-        </div>
-      </section>
-
-      <section id="blog" style={{ padding: `0 ${pad} clamp(96px, 11vw, 150px)`, scrollMarginTop: 64 }}>
-        <div style={{ maxWidth: 1200, margin: '0 auto' }}>
-          <div style={{ paddingBottom: 24, borderBottom: '1px solid #141414' }}>
-            <h2 style={{ margin: 0, fontSize: 'clamp(30px, 3.4vw, 46px)', lineHeight: 1.05, fontWeight: 500, letterSpacing: '-0.03em' }}>Blog</h2>
-          </div>
-          {posts.map((p) => (
-            <Link key={p.slug} className="rs-post" to={`/blog/${p.slug}`}>
-              <div className="rs-cover"><img src={p.cover.src} alt="" loading="lazy" width={p.cover.width} height={p.cover.height} /></div>
-              <div>
-                <div className="rs-kick">{p.topic} · {p.date}</div>
-                <h3 className="rs-ttl">{p.title}</h3>
-                <p className="rs-dek">{p.dek}</p>
-                <span className="rs-read">Read the post<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" /></svg></span>
-              </div>
-            </Link>
-          ))}
         </div>
       </section>
 
