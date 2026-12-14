@@ -75,6 +75,8 @@ input::placeholder { color: #8f8b84; }
   /* wide figures at full width and their own height instead of letterboxed in a 4:3 frame */
   .vx-paper-fig { aspect-ratio: auto !important; padding: 12px; box-sizing: border-box; }
   .vx-paper-fig img { position: static !important; display: block; width: 100% !important; height: auto !important; max-height: 320px; }
+  /* blog covers: the frame takes the cover's own shape, so the full cover shows with no gaps */
+  .vx-blog-fig { aspect-ratio: 1200 / 630 !important; }
 }
 
 /* Benchmarks (design: Benchmarks.dc.html). The product switch sits inside the heading, "Measurement for ( valli |

@@ -67,8 +67,9 @@ export default function Research() {
           <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
             {posts.map((p) => (
               <li key={p.slug} className="vx-paper-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 220px) minmax(0, 1fr)', gap: 28, alignItems: 'center', padding: '28px 0', borderBottom: '1px solid #e0ded8' }}>
-                <Link to={`/blog/${p.slug}`} tabIndex={-1} aria-hidden="true" className="vx-paper-fig" style={{ position: 'relative', display: 'block', width: '100%', aspectRatio: '4 / 3', background: '#fff', border: '1px solid #dfddd7', overflow: 'hidden' }}>
-                  <img src={p.cover.src} alt="" loading="lazy" decoding="async" width={p.cover.width} height={p.cover.height} style={{ position: 'absolute', inset: 8, width: 'calc(100% - 16px)', height: 'calc(100% - 16px)', objectFit: 'contain' }} />
+                {/* the cover fills its frame (the papers' figures sit padded inside theirs) */}
+                <Link to={`/blog/${p.slug}`} tabIndex={-1} aria-hidden="true" className="vx-blog-fig" style={{ position: 'relative', display: 'block', width: '100%', aspectRatio: '4 / 3', background: '#efeee9', border: '1px solid #dfddd7', overflow: 'hidden' }}>
+                  <img src={p.cover.src} alt="" loading="lazy" decoding="async" width={p.cover.width} height={p.cover.height} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
                 </Link>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
                   <Link to={`/blog/${p.slug}`} className="vx-paper-title" style={{ fontSize: 20, lineHeight: 1.35, fontWeight: 600, letterSpacing: '-0.01em', textWrap: 'pretty' }}>{p.title}</Link>
