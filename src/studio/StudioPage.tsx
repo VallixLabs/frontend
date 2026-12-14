@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { ApiError, api, UnauthorizedError, UnreachableError, type Me } from '../signin/api';
 import type { Vine } from '../site/fx/vine-art.js';
 import { Logo } from '../site/Logo';
 import { usePageMeta } from '../site/seo';
-import { bakeState, PREDICT_MODELS, studioApi, type BakeState, type ModelKey, type Prediction, type PredictModel, type Result, type RowPage, type Run } from './api';
+import { bakeState, PREDICT_MODELS, SAMPLES, studioApi, type BakeState, type ModelKey, type Prediction, type PredictModel, type Result, type RowPage, type Run, type SampleId } from './api';
 import { openPdf, rawText, type PdfView, type Raw } from './raw';
-import { ACCEPT, csvName, isMissing, readTable, sampleTable, tableFromPdf, tableFromRun, TableReadError, toCsv, type Table } from './table';
+import { ACCEPT, csvName, isMissing, readTable, tableFromPdf, tableFromRun, TableReadError, toCsv, type Table } from './table';
 import { AnvayahIcon, AnvayahMain, useAnvayah } from './anvayah';
 import { Arrow, Dots, RawView } from './ui';
 import './studio.css';
@@ -213,7 +213,7 @@ export default function StudioPage() {
       if ((gens.current[pid] ?? 0) !== g) return;
       patch(pid, (p) => ({
         parse: 'done', table: tableFromRun(r.columns, page, file.name, file.sample), run: r, target: r.target,
-        model: res ? res.model : p.model, bake: st ?? { kind: 'idle' }, bakeTarget: st ? r.target : '', bakeT0: p.bakeT0, pred,
+        model: res ? res.model : p.model, bake: st ?? (r.valli_baked ? { kind: 'done' } : { kind: 'idle' }), bakeTarget: st || r.valli_baked ? r.target : '', bakeT0: p.bakeT0, pred,
       }));
       if (st && (st.kind === 'queued' || st.kind === 'running')) followBake(pid, runId, g);
     } catch (e) {
@@ -300,7 +300,7 @@ export default function StudioPage() {
     }
   };
 
-  /** `sweep`: the table comes in over the raw file (a table read from a file; not the sample, which has none). */
+  /** `sweep`: the table comes in over the raw file (a table read from a file; a sample comes from the server, openSample). */
   const shown = (id: string, t: Table, sweep = false) => {
     patch(id, { parse: 'done', table: t, reveal: sweep, target: t.columns[t.columns.length - 1].name });
     void sendTable(id, t);
@@ -356,19 +356,35 @@ export default function StudioPage() {
       const code = e instanceof TableReadError ? e.code : 'unreadable';
       patch(id, {
         parse: 'failed',
-        parseMsg: code === 'backend' ? 'Reading Excel and spreadsheet files isn’t supported yet. For now, save the table as CSV or JSON, or try the sample table.'
+        parseMsg: code === 'backend' ? 'Reading Excel and spreadsheet files isn’t supported yet. For now, save the table as CSV or JSON, or try a sample table.'
           : code === 'empty' ? 'No rows were found in this file.'
           : 'This file couldn’t be read. Check that it’s a CSV or JSON table.',
       });
     }
   };
 
-  const sample = () => {
-    const t = sampleTable();
-    files.current[pid] = null;
-    reset(pid, { file: { name: t.name, size: t.bytes ?? 0, ext: 'csv', sample: true }, pickErr: '' });
-    shown(pid, t);
+  /** Open a sample: the server makes its run (its "?" rows are what gets predicted) with Valli's model baked in advance. */
+  const openSample = async (sid: SampleId) => {
+    const smp = SAMPLES.find((x) => x.id === sid)!;
+    const id = pid;
+    files.current[id] = null;
+    reset(id, { file: { name: smp.file, size: 0, ext: 'csv', sample: true }, pickErr: '', parse: 'loading' });
+    const g = genOf(id);
+    try {
+      const r = await studioApi.createSampleRun(sid);
+      const page = await studioApi.rows(r.id, 0, SHOW_ROWS);
+      if (g !== genOf(id)) return;
+      patch(id, {
+        parse: 'done', table: tableFromRun(r.columns, page, smp.file, true), run: r, runId: r.id, target: r.target, model: 'valli',
+        bake: r.valli_baked ? { kind: 'done' } : { kind: 'idle' }, bakeTarget: r.valli_baked ? r.target : '',
+      });
+    } catch (e) {
+      if (g === genOf(id)) patch(id, { parse: 'failed', parseMsg: 'The sample couldn’t be opened. ' + explain(e) });
+    }
   };
+  const sampleButtons = (style?: CSSProperties) => SAMPLES.map((x) => (
+    <button key={x.id} type="button" className="st-btn st-light" onClick={() => void openSample(x.id)} title={x.note} style={style}>Sample: {x.name.toLowerCase()}</button>
+  ));
 
   // ---------------------------------------------------------------- state of the open project
   const { file, table, run, upload, target, syncing, bake, pred } = cur;
@@ -382,7 +398,7 @@ export default function StudioPage() {
   // ---------------------------------------------------------------- column to predict
   const chooseTarget = async (name: string) => {
     if (name === target || busy) return;
-    if (baked && !window.confirm(`Valli baked a model for predicting ${target}. Predicting ${name} instead discards that model, and baking a new one takes about 30 minutes. Change the column?`)) return;
+    if (baked && !run?.predict_only && !window.confirm(`Valli baked a model for predicting ${target}. Predicting ${name} instead discards that model, and baking a new one takes about 30 minutes. Change the column?`)) return;
     const id = pid, g = genOf(id), r0 = run;
     // the server drops a run's result and bake when its target changes
     patch(id, { target: name, targetErr: '', pred: { kind: 'idle' }, bake: { kind: 'idle' }, bakeTarget: '' });
@@ -390,7 +406,7 @@ export default function StudioPage() {
     patch(id, { syncing: true });
     try {
       const r = await studioApi.setTarget(r0.id, name);
-      if (g === genOf(id)) patch(id, { run: r, syncing: false });
+      if (g === genOf(id)) patch(id, { run: r, syncing: false, ...(r.valli_baked ? { bake: { kind: 'done' as const }, bakeTarget: r.target } : {}) });
     } catch (e) {
       if (g === genOf(id)) patch(id, { targetErr: explain(e), syncing: false });
     }
@@ -472,8 +488,11 @@ export default function StudioPage() {
     // Each column is as wide as its widest cell (header included) plus padding, up to COL_MAX; longer content wraps.
     // The last track takes any width left over, so a narrow table does not stretch its columns.
     const fit = 'fit-content(' + COL_MAX + 'px)';
-    const cols = 'max-content repeat(' + table.columns.length + ', ' + fit + ')' + (P ? ' ' + fit + ' ' + fit : '') + ' minmax(0, 1fr)';
-    return { ti, rows, cols };
+    const cols = 'max-content repeat(' + table.columns.length + ', ' + fit + ')' + (P ? ' ' + fit : '') + ' minmax(0, 1fr)';
+    // regression: the spread of the known target values, against which a 95% interval's width is read
+    const known = table.rows.map((r) => Number(r[ti])).filter((v, k) => !isMissing(table.rows[k][ti] ?? '') && Number.isFinite(v));
+    const spread = known.length > 1 ? Math.max(...known) - Math.min(...known) : NaN;
+    return { ti, rows, cols, spread };
   }, [table, target, P]);
 
   const stats = useMemo(() => {
@@ -575,7 +594,7 @@ export default function StudioPage() {
 
   const stageNote = (() => {
     const raw = cur.raw;
-    if (cur.parse === 'done' && table) return 'Read by Anvayah · ' + num(table.nRows) + ' rows · ' + table.columns.length + ' columns';
+    if (cur.parse === 'done' && table) return (file?.sample ? 'Sample table · ' : 'Read by Anvayah · ') + num(table.nRows) + ' rows · ' + table.columns.length + ' columns';
     if (cur.parse === 'loading') return 'Loading…';
     if (!raw || raw.kind === 'loading') return 'Opening ' + (file ? file.name : 'the file') + '…';
     if (raw.kind === 'text') return raw.total != null && raw.total > raw.shown ? 'First ' + num(raw.shown) + ' of ' + num(raw.total) + ' lines' : num(raw.shown) + ' lines';
@@ -584,8 +603,8 @@ export default function StudioPage() {
   })();
   const headMeta = table
     ? [`${num(table.nRows)} rows`, `${table.columns.length} columns`, table.bytes != null ? size(table.bytes) : '', `${nNum} numeric, ${table.columns.length - nNum} text`].filter(Boolean).join(' · ')
-    : file ? (file.sample ? 'Sample table · ' : '') + size(file.size) + (cur.parse === 'loading' ? ' · loading' : ' · not parsed yet')
-    : `${cur.name} · drop a table below, or try the sample`;
+    : file ? (file.sample ? 'Sample table' : size(file.size)) + (cur.parse === 'loading' ? ' · loading' : ' · not parsed yet')
+    : `${cur.name} · drop a table below, or try a sample`;
 
   const showBakeBox = !!chosen.needsBake && (bake.kind === 'idle' || bake.kind === 'failed');
   const bakeNote = !table
@@ -604,6 +623,7 @@ export default function StudioPage() {
     if (!chosen.key) return `${chosen.name} isn’t connected yet. Pick another model.`;
     if (modelDown) return `${chosen.name} isn’t answering right now. Pick another model.`;
     if (chosen.needsBake && !baked) return '';
+    if (run.predict_only) return `Ready to predict ${target} with ${chosen.name}. Press Predict above the table. Tvarita predicts the rows marked ? from the rows that have a ${target}.`;
     return `Ready to predict ${target} with ${chosen.name}. Press Predict above the table. Tvarita holds back 30% of the rows that have a ${target}, predicts them from the rest and compares each with its real value.`;
   })();
 
@@ -727,7 +747,7 @@ export default function StudioPage() {
               <div style={{ maxWidth: '44ch', fontSize: 15, lineHeight: 1.5, color: '#5d5a54' }}>CSV, TSV, JSON or PDF. You can check the table before you predict. Excel and spreadsheet reading is coming soon.</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 6 }}>
                 <button type="button" className="st-btn st-dark" onClick={() => fileRef.current?.click()}>Choose file</button>
-                <button type="button" className="st-btn st-light" onClick={sample}>Try a sample table</button>
+                {sampleButtons()}
               </div>
               {cur.pickErr && <div role="alert" style={{ maxWidth: '52ch', fontSize: 14, lineHeight: 1.5, color: '#8a2f20' }}>{cur.pickErr}</div>}
             </div>
@@ -773,32 +793,28 @@ export default function StudioPage() {
                             </button>
                           </div>
                         ))}
-                        {P && <>
+                        {P && (
                           <div role="columnheader" data-pred-col className="st-colhead" style={{ background: '#2e5c36', color: '#f6f5f2' }}><span className="st-colname" style={{ fontSize: 13.5, fontWeight: 600 }}>Predicted {P.target}</span></div>
-                          <div role="columnheader" className="st-colhead" style={{ background: '#2e5c36', color: '#f6f5f2' }}><span className="st-colname" style={{ fontSize: 13.5, fontWeight: 600 }}>{isReg ? '± 95% interval' : 'Confidence'}</span></div>
-                        </>}
+                        )}
                       </div>
                       {view.rows.map((r) => (
                         <div key={r.n} role="row" className="st-row">
                           <div role="rowheader" className="st-rowhead">{r.n}</div>
                           {table.columns.map((c, i) => {
                             const v = r.cells[i] ?? '', m = isMissing(v);
-                            return <div key={i} role="cell" className="st-cell" style={{ textAlign: c.type === 'number' ? 'right' : 'left', background: i === view.ti ? '#f1f4ec' : undefined, color: m ? '#7d7a73' : '#141414' }}>{m ? '—' : v}</div>;
+                            return <div key={i} role="cell" className="st-cell" style={{ textAlign: c.type === 'number' ? 'right' : 'left', background: i === view.ti ? '#f1f4ec' : undefined, color: m ? '#7d7a73' : '#141414' }}>{m ? (v.trim() === '?' ? '?' : '—') : v}</div>;
                           })}
-                          {P && (r.pred ? <>
-                            <div role="cell" className="st-cell" style={{ textAlign: isReg ? 'right' : 'left', background: '#eef1ea', color: '#2e5c36', fontWeight: 600 }}>{isReg ? fmtNum(Number(r.pred.predicted)) : String(r.pred.predicted)}</div>
-                            <div role="cell" className="st-cell" style={{ background: '#eef1ea' }}>
-                              {r.pred.confidence === '' ? '—' : isReg ? '± ' + fmtNum(r.pred.confidence) : (
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, verticalAlign: 'middle' }}>
-                                  <span style={{ position: 'relative', width: 64, height: 5, background: '#dfddd7' }}><span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: Math.round(r.pred.confidence * 100) + '%', background: '#2e5c36' }} /></span>
-                                  <span>{r.pred.confidence.toFixed(2)}</span>
-                                </span>
-                              )}
-                            </div>
-                          </> : <>
+                          {P && (r.pred ? (() => {
+                            const sure = sureness(r.pred, isReg, view.spread);
+                            return (
+                              <div role="cell" className="st-cell" title={sure.tip} aria-label={(isReg ? fmtNum(Number(r.pred.predicted)) : String(r.pred.predicted)) + ', ' + sure.tip}
+                                style={{ textAlign: isReg ? 'right' : 'left', color: '#2e5c36', fontWeight: 600, background: sure.fill }}>
+                                {isReg ? fmtNum(Number(r.pred.predicted)) : String(r.pred.predicted)}
+                              </div>
+                            );
+                          })() : (
                             <div role="cell" className="st-cell" title="One of the model’s context rows" style={{ color: '#8f8b84' }}>context</div>
-                            <div role="cell" className="st-cell" />
-                          </>)}
+                          ))}
                         </div>
                       ))}
                     </div>
@@ -813,7 +829,7 @@ export default function StudioPage() {
                         {cur.runId && !run && <button type="button" className="st-btn st-dark" onClick={() => { const rid = cur.runId!; patch(pid, { parse: 'loading', parseMsg: '' }); void restore(pid, rid, file); }} style={{ height: 38, fontSize: 13.5 }}>Try again</button>}
                         {cur.raw && <button type="button" className="st-btn st-dark" onClick={() => patch(pid, { parse: 'idle', parseMsg: '' })} style={{ height: 38, fontSize: 13.5 }}>Back to the file</button>}
                         <button type="button" className="st-btn st-light" onClick={() => fileRef.current?.click()} style={{ height: 38, fontSize: 13.5 }}>Choose another file</button>
-                        <button type="button" className="st-btn st-light" onClick={sample} style={{ height: 38, fontSize: 13.5 }}>Try a sample table</button>
+                        {sampleButtons({ height: 38, fontSize: 13.5 })}
                       </div>
                     </div>
                   </div>
@@ -826,7 +842,8 @@ export default function StudioPage() {
           {file && cur.parse === 'done' && table && view && (
             <div style={{ fontSize: 13, color: '#5d5a54' }}>
                 {table.nRows > view.rows.length ? `Showing the first ${num(view.rows.length)} of ${num(table.nRows)} rows.` : `Showing all ${num(table.nRows)} rows.`}{' '}
-                {P ? 'Shaded rows were held out and predicted; the model used the others as context.' : 'Click a column name to predict it.'}
+                {P ? (run?.predict_only ? 'The rows marked ? were predicted from the others. ' : 'Shaded rows were held out and predicted; the model used the others as context. ')
+                  + 'The green in each predicted cell shows how sure the model is; hover a cell for the number.' : 'Click a column name to predict it.'}
               </div>
           )}
         </section>
@@ -849,7 +866,7 @@ export default function StudioPage() {
                 options={PREDICT_MODELS.map((m) => {
                   const down = !!m.key && available !== null && !available.includes(m.key);
                   const note = !m.key ? m.note : down ? 'Not answering right now'
-                    : m.needsBake ? (baked ? 'Your baked model' : baking ? `Baking · ${pct}%` : m.note) : m.note;
+                    : m.needsBake ? (baked ? (run?.predict_only ? 'Baked in advance for this sample' : 'Your baked model') : baking ? `Baking · ${pct}%` : m.note) : m.note;
                   return { key: m.id, label: m.name, disabled: !m.key || down, note };
                 })} />
             </div>
@@ -913,9 +930,14 @@ export default function StudioPage() {
               {pred.kind === 'failed' && <div role="alert" className="st-alert"><span>{pred.msg}</span></div>}
               {P && (
                 <div ref={predBoxRef} role="status" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '14px 16px', border: '1px solid #2e5c36', background: '#e3ead9', fontSize: 14, lineHeight: 1.5 }}>
-                  <span style={{ fontSize: 15, fontWeight: 600, color: '#2e5c36' }}>Predicted {P.target} for {num(P.result.n_predictions)} held-out rows</span>
-                  <span style={{ color: '#3e3c38' }}>With {modelName(P.model)}, a {P.result.task} task. Each held-out row was hidden from the model and compared with its real value.</span>
-                  {stats && (
+                  {run?.predict_only ? <>
+                    <span style={{ fontSize: 15, fontWeight: 600, color: '#2e5c36' }}>Predicted {P.target} for {num(P.result.n_predictions)} new rows</span>
+                    <span style={{ color: '#3e3c38' }}>With {modelName(P.model)}, a {P.result.task} task, from the {num(P.result.contexts[0] ?? 0)} rows with a known {P.target}. These rows have no real value to compare with.</span>
+                  </> : <>
+                    <span style={{ fontSize: 15, fontWeight: 600, color: '#2e5c36' }}>Predicted {P.target} for {num(P.result.n_predictions)} held-out rows</span>
+                    <span style={{ color: '#3e3c38' }}>With {modelName(P.model)}, a {P.result.task} task. Each held-out row was hidden from the model and compared with its real value.</span>
+                  </>}
+                  {stats && !run?.predict_only && (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 2 }}>
                       {[stats.a, stats.b].map(([k, v]) => (
                         <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 10px', background: '#f6f5f2' }}>
@@ -936,6 +958,29 @@ export default function StudioPage() {
       )}
     </div>
   );
+}
+
+/**
+ * How sure the model is of one predicted cell, as the cell's light-green fill (left to right, 0-100%) and its tooltip.
+ * Classification: the probability of the predicted class. Regression: how narrow the 95% prediction interval is
+ * against the spread of the known target values (1 - interval width / spread, at least 0): 100% would be a single
+ * value; an interval as wide as everything seen so far is 0%. The tooltip gives the interval itself.
+ */
+function sureness(p: Omit<Prediction, 'row'>, isReg: boolean, spread: number): { fill: string; tip: string } {
+  const c = p.confidence;
+  if (c === '' || !Number.isFinite(c)) return { fill: '#eef1ea', tip: 'No confidence for this prediction' };
+  let pct: number, tip: string;
+  if (isReg) {
+    const y = Number(p.predicted);
+    pct = Number.isFinite(spread) && spread > 0 ? Math.max(0, Math.min(1, 1 - (2 * c) / spread)) : NaN;
+    tip = `95% interval ${fmtNum(y - c)} to ${fmtNum(y + c)} (± ${fmtNum(c)})` + (Number.isFinite(pct) ? ` · ${Math.round(pct * 100)}% sure` : '');
+  } else {
+    pct = Math.max(0, Math.min(1, c));
+    tip = `${Math.round(pct * 100)}% confident`;
+  }
+  if (!Number.isFinite(pct)) return { fill: '#eef1ea', tip };
+  const at = (pct * 100).toFixed(1) + '%';
+  return { fill: `linear-gradient(90deg, #cfe1c6 ${at}, #f3f6f0 ${at})`, tip };
 }
 
 /** Numbers as the backend sends them, trimmed to 4 significant digits for the table. */

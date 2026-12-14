@@ -22,7 +22,8 @@ export class TableReadError extends Error {
   }
 }
 
-const MISSING = new Set(['', 'na', 'n/a', 'nan', 'null', 'none', '-']);
+// as the backend's tables.MISSING: "?" marks a value to predict in the samples
+const MISSING = new Set(['', 'na', 'n/a', 'nan', 'null', 'none', '-', '?']);
 export const isMissing = (v: unknown) => v == null || MISSING.has(String(v).trim().toLowerCase());
 
 function parseDelimited(text: string, delim: string): string[][] {
@@ -111,28 +112,6 @@ export async function readTable(file: File): Promise<Table> {
 /** A PDF page Anvayah read, as a table (column types read from its rows, as for a file). */
 export function tableFromPdf(p: ParsedPdf, bytes: number): Table {
   return build(p.filename, p.columns, p.rows, bytes, false);
-}
-
-/**
- * A generated demo table (customer churn), so the Studio can be tried without a file. The numbers are made up
- * from a fixed formula; the table is labelled "Sample data" wherever it is shown.
- */
-export function sampleTable(): Table {
-  let s = 20261126;
-  const r = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
-  const header = ['customer_id', 'region', 'segment', 'plan', 'tenure_months', 'monthly_spend', 'visits_30d', 'support_tickets', 'nps', 'churned'];
-  const plans: Record<string, number> = { basic: 1, pro: 1.8, team: 2.6, enterprise: 4.2 };
-  const rows: string[][] = [];
-  for (let i = 0; i < 1000; i++) {
-    const plan = pick(Object.keys(plans)), tenure = 1 + Math.floor(r() * 72), tickets = Math.floor(Math.pow(r(), 2) * 9), nps = Math.floor(r() * 11);
-    const spend = (18 + r() * 110) * plans[plan], visits = Math.floor(r() * 40 * (0.4 + nps / 10));
-    const z = -1.1 + 0.32 * tickets - 0.035 * tenure - 0.22 * (nps - 5) - 0.012 * visits;
-    const churned = r() < 0.08 ? '' : r() < 1 / (1 + Math.exp(-z)) ? 'yes' : 'no';
-    rows.push(['C-' + (10001 + i), pick(['EU', 'APAC', 'AMER', 'LATAM', 'MEA']), pick(['retail', 'smb', 'mid-market', 'enterprise']), plan, String(tenure), spend.toFixed(2), String(visits), String(tickets), String(nps), churned]);
-  }
-  const bytes = rows.reduce((n, row) => n + row.join(',').length + 1, header.join(',').length + 1);
-  return build('sample-customer-churn.csv', header, rows, bytes, true);
 }
 
 /** The table as CSV for the backend: one line per row (newlines inside cells become spaces), quoted where needed. */

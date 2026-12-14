@@ -6,6 +6,10 @@
  * row from the context, so every prediction can be compared with the real value. Baking = the same call with
  * model "valli": it starts a Valli build for the table, whose progress is reported in the Valli arm's note until
  * the model exists; that model then serves the predictions (Valli in the Studio's model list).
+ *
+ * The samples (SAMPLES) are tables on the server: their first rows have a target, the others "?". Their runs are
+ * `predict_only`: the model predicts the "?" rows with every labelled row as context, so there is nothing to score
+ * against; and Valli comes with a model baked in advance for each sample (`valli_baked`), so it predicts at once.
  */
 import { request } from '../signin/api';
 
@@ -29,6 +33,10 @@ export type Run = {
   columns: ColumnInfo[]; checks: Check[]; compatible: boolean; state: 'empty' | 'rejected' | 'ready' | 'scored';
   n_rows: number; n_features: number; n_classes: number; class_names: string[]; shape: string; rows: string[][];
   elapsed: string; result: Result | null; unavailable: Partial<Record<ModelKey, string>>;
+  /** a sample: the rows without a target are predicted, nothing is held out */
+  predict_only: boolean;
+  /** Valli has a model for this target (built, or baked in advance for a sample) */
+  valli_baked: boolean;
 };
 
 export type JoinedRow = { i: number; cells: string[]; pred: Omit<Prediction, 'row'> | null };
@@ -80,6 +88,13 @@ export const studioApi = {
     return json<Run>(await request('/api/runs', { method: 'POST', body: form }));
   },
 
+  /** Open a sample (SAMPLES): the server makes the run from its own copy of the table, with Valli's model baked. */
+  createSampleRun: async (id: SampleId) => {
+    const form = new FormData();
+    form.append('demo_id', id);
+    return json<Run>(await request('/api/runs', { method: 'POST', body: form }));
+  },
+
   getRun: async (id: string) => json<Run>(await request(`/api/runs/${encodeURIComponent(id)}`)),
 
   /** Change the column to predict. The server re-checks the table and drops any result or build for the old one. */
@@ -103,6 +118,13 @@ export const studioApi = {
     return out;
   },
 };
+
+/** The sample tables (synthetic; backend demos.SAMPLES): predict the rows whose target is "?". */
+export const SAMPLES = [
+  { id: 'store_revenue', name: 'New store revenue', file: 'sample-store-revenue.csv', note: 'Revenue of 50 new sites from 25 known ones' },
+  { id: 'credit_risk', name: 'Credit risk', file: 'sample-credit-risk.csv', note: 'Default risk of 40 applicants from 60 known ones' },
+] as const;
+export type SampleId = (typeof SAMPLES)[number]['id'];
 
 /**
  * The Studio's model choices and the backend model each one runs on. Valli bakes a model for the table (a Valli
