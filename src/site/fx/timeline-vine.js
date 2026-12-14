@@ -68,6 +68,7 @@ export function mountTimeline({ svg, stage, track, now, hint, photos, milestones
     nd.label = stage.querySelector('[data-label="' + i + '"]');
     nd.link = stage.querySelector('[data-link="' + i + '"]');
   });
+  armTransitions(svg, false);
   let pT = 0, pC = 0, last = -1, latestI = 0;
   const frame = () => {
     raf = requestAnimationFrame(frame);
@@ -94,7 +95,7 @@ export function mountTimeline({ svg, stage, track, now, hint, photos, milestones
       }
     });
     latestI = latest ? latest.i : 0;
-    nodes.forEach(nd => { const c = nd === latest; nd.dot.setAttribute('fill', c ? VINE : PAPER); nd.ring.setAttribute('stroke', c ? VINE : INK); nd.ring.style.opacity = c ? 1 : 0; });
+    nodes.forEach(nd => { const c = nd === latest; nd.dot.setAttribute('fill', c ? VINE : PAPER); nd.ring.setAttribute('stroke', c ? VINE : INK); nd.ring.style.opacity = c ? 1 : 0; if (nd.link) nd.link.classList.toggle('on', c); });
     if (now) now.textContent = latest ? latest.date : milestones[0].date;
     if (hint) hint.style.opacity = pC > 0.03 ? 0 : 1;
   };
@@ -174,6 +175,7 @@ export function mountVineList({ list, svg }) {
       g.style.transition = still ? 'none' : 'transform .55s cubic-bezier(.3,1.6,.5,1)'; ring.style.opacity = 0;
       return { y, g, ring, dot, li: items[i], on: null };
     });
+    armTransitions(svg, still);
     if (still) { leaves.concat(tendrils).forEach(o => { (o.g || o.el).style.transition = 'none'; if (o.el2) o.el2.style.transition = 'none'; }); }
     lastCur = -1; latest = -2;
   }
@@ -211,6 +213,14 @@ export function mountVineList({ list, svg }) {
 }
 
 // The stem of one vine branch along path P (its el and length L): tapered body with bark grooves, hatching on
+// Tendrils and curls are measured (getTotalLength) as they are made, which styles them fully drawn; their hidden
+// dash is set just after. A transition set at the same time would animate them from drawn to hidden on load, so the
+// transitions (kept in data-tr) go on only here, after one style flush once the whole vine is built.
+function armTransitions(root, still) {
+  void root.getBoundingClientRect();
+  root.querySelectorAll('[data-tr]').forEach((e) => { e.style.transition = still ? 'none' : e.dataset.tr; e.removeAttribute('data-tr'); });
+}
+
 // the shadow side, outlines and a twining secondary stem, all under a growth mask (P.mask) drawn as a dash
 // along the path. Returns the sampled points (position, tangent, normal, width) for placing leaves.
 function stem(mk, P, key, w01, { defs, gShadow, gStem }, rr, box) {
@@ -314,8 +324,8 @@ function curl(mk, parent, s, side, rnd, key, l) {
   const el = mk('path', { d: d1, 'stroke-width': 1.35 }, parent);
   const el2 = mk('path', { d: d2, 'stroke-width': 1.0 }, parent);
   const L = el.getTotalLength(), L2 = el2.getTotalLength();
-  el.style.strokeDasharray = L + ' ' + (L + 4); el.style.strokeDashoffset = L; el.style.transition = 'stroke-dashoffset .55s cubic-bezier(.4,0,.6,1)';
-  el2.style.strokeDasharray = L2 + ' ' + (L2 + 4); el2.style.strokeDashoffset = L2; el2.style.transition = 'stroke-dashoffset 1.1s cubic-bezier(.2,.6,.3,1) .45s';
+  el.style.strokeDasharray = L + ' ' + (L + 4); el.style.strokeDashoffset = L; el.dataset.tr = 'stroke-dashoffset .55s cubic-bezier(.4,0,.6,1)';
+  el2.style.strokeDasharray = L2 + ' ' + (L2 + 4); el2.style.strokeDashoffset = L2; el2.dataset.tr = 'stroke-dashoffset 1.1s cubic-bezier(.2,.6,.3,1) .45s';
   // fine hairs on the rising stem
   let hd = '';
   for (let k = 2; k < sp.length - 3; k += 2) {
@@ -324,7 +334,7 @@ function curl(mk, parent, s, side, rnd, key, l) {
     hd += 'M' + f(p[0] - ty * sg * 0.5) + ' ' + f(p[1] + tx * sg * 0.5) + 'l' + f((-ty * sg + tx * 0.7) * hl) + ' ' + f((tx * sg + ty * 0.7) * hl);
   }
   const hairs = mk('path', { d: hd, 'stroke-width': 0.4 }, parent);
-  hairs.style.opacity = 0; hairs.style.transition = 'opacity .6s ease .3s';
+  hairs.style.opacity = 0; hairs.dataset.tr = 'opacity .6s ease .3s';
   return { el, L, el2, L2, hairs, l, key, on: false };
 }
 
@@ -336,6 +346,6 @@ function tendril(mk, parent, s, side, rnd, key, l) {
   let cx = x0, cy = y0, a = Math.atan2(ny, nx) + side * 0.5;
   for (let k = 1; k <= N; k++) { const u = k / N; a += side * (turns * Math.PI * 2 / N) * Math.pow(u, 1.6); const st = len / N * (1.2 - u * 0.7); cx += Math.cos(a) * st; cy += Math.sin(a) * st; d += 'L' + f(cx) + ' ' + f(cy); }
   const el = mk('path', { d }, parent);
-  const L = el.getTotalLength(); el.style.strokeDasharray = L + ' ' + (L + 4); el.style.strokeDashoffset = L; el.style.transition = 'stroke-dashoffset 1.2s cubic-bezier(.3,.6,.2,1)';
+  const L = el.getTotalLength(); el.style.strokeDasharray = L + ' ' + (L + 4); el.style.strokeDashoffset = L; el.dataset.tr = 'stroke-dashoffset 1.2s cubic-bezier(.3,.6,.2,1)';
   return { el, L, l, key, on: false };
 }

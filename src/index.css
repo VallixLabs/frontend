@@ -44,7 +44,10 @@ input::placeholder { color: #8f8b84; }
 .vx-card:hover { transform: translateY(-4px); box-shadow: 0 24px 50px -30px rgba(20,20,20,.45); }
 .vx-chip { background: #ecebe6; color: #141414; transition: background .2s, color .2s; }
 .vx-chip:hover { background: #2e5c36; color: #f6f5f2; }
-.vx-tl-link { text-decoration-color: rgba(20,20,20,.28); transition: text-decoration-color .2s; }
+/* the milestone whose card is in front of the photo carousel: its link is larger (timeline-vine.js sets .on) */
+.vx-tl-link { text-decoration-color: rgba(20,20,20,.28); transition: text-decoration-color .2s, font-size .4s cubic-bezier(.2,.7,.2,1); }
+.vx-tl-link.on { --tl-k: 1.4; }
+@media (prefers-reduced-motion: reduce) { .vx-tl-link { transition: text-decoration-color .2s; } }
 .vx-tl-link:hover { text-decoration-color: #141414; }
 @keyframes popIn { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
 

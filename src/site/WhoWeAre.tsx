@@ -227,7 +227,7 @@ export default function WhoWeAre() {
                       <a data-link={i} href={m.href} className="vx-tl-link"
                         {...(placeholder ? { onClick: (e: MouseEvent) => e.preventDefault() } : { target: '_blank', rel: 'noopener' })}
                         onMouseEnter={enter(i)} onMouseLeave={leave} onFocus={enter(i)} onBlur={leave}
-                        style={{ position: 'absolute', left: `${((m.t[0] - X0) / VW * 100).toFixed(2)}%`, top: `${((m.t[1] - Y0) / VH * 100).toFixed(2)}%`, transform: textTf(m.t[2]), width: 'max-content', maxWidth: `${m.w}em`, textAlign: m.t[2] === 'c' ? 'center' : m.t[2] === 'r' ? 'right' : 'left', fontSize: 'clamp(10px, .95vw, 13px)', lineHeight: 1.25, fontWeight: 600, color: '#141414', textWrap: 'balance', pointerEvents: 'none', textDecoration: 'underline', textDecorationThickness: 1, textUnderlineOffset: 3, textShadow: halo }}>
+                        style={{ position: 'absolute', left: `${((m.t[0] - X0) / VW * 100).toFixed(2)}%`, top: `${((m.t[1] - Y0) / VH * 100).toFixed(2)}%`, transform: textTf(m.t[2]), width: 'max-content', maxWidth: `${m.w}em`, textAlign: m.t[2] === 'c' ? 'center' : m.t[2] === 'r' ? 'right' : 'left', fontSize: 'calc(clamp(10px, .95vw, 13px) * var(--tl-k, 1))', lineHeight: 1.25, fontWeight: 600, color: '#141414', textWrap: 'balance', pointerEvents: 'none', textDecoration: 'underline', textDecorationThickness: 1, textUnderlineOffset: 3, textShadow: halo }}>
                         {m.text}<span style={{ fontSize: '.85em', marginLeft: '.25em' }}>↗</span>
                       </a>
                     </div>
