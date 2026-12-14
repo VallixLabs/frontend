@@ -1,7 +1,7 @@
 // After `vite build`: write dist/<route>.html for each page in src/site/pages.json with that page's title,
 // description, canonical URL and social tags, plus dist/sitemap.xml. Vercel serves these files ("cleanUrls")
 // before the SPA fallback, so crawlers and link previews see the right <head> without running JavaScript.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const meta = JSON.parse(readFileSync(new URL('../src/site/pages.json', import.meta.url), 'utf8'));
 const dist = new URL('../dist/', import.meta.url);
@@ -31,7 +31,9 @@ function pageHtml(path, p) {
 const today = new Date().toISOString().slice(0, 10);
 const urls = [];
 for (const [path, p] of Object.entries(meta.pages)) {
-  writeFileSync(new URL(path === '/' ? 'index.html' : path.slice(1) + '.html', dist), pageHtml(path, p));
+  const file = new URL(path === '/' ? 'index.html' : path.slice(1) + '.html', dist);
+  mkdirSync(new URL('.', file), { recursive: true });   // nested routes (/blog/<slug>)
+  writeFileSync(file, pageHtml(path, p));
   if (!p.noindex) urls.push(`  <url><loc>${meta.site}${path}</loc><lastmod>${today}</lastmod></url>`);
 }
 writeFileSync(new URL('sitemap.xml', dist),

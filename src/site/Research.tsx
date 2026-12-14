@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 
 import { SiteFooter, SiteHeader } from './Chrome';
 import { usePageMeta } from './seo';
+import posts from './data/blog/posts.json';
 
 /**
- * "Research", ported from the Claude Design file `Research.dc.html`: the list of papers. The benchmark has its own
- * page, Benchmarks.tsx (design: Benchmarks.dc.html).
+ * "Research", ported from the Claude Design file `Research.dc.html`: the list of papers, then the blog (each post opens
+ * at /blog/<slug>, BlogPost.tsx). The benchmark has its own page, Benchmarks.tsx (design: Benchmarks.dc.html).
  */
 
 const pad = 'clamp(16px, 4vw, 56px)';
@@ -33,7 +35,9 @@ export default function Research() {
   const footerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    scrollTo(0, 0);
+    // a link to #blog (a post's "All posts") opens at the blog; anything else at the top
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    scrollTo({ top: target ? target.getBoundingClientRect().top + scrollY - 64 : 0, behavior: 'instant' });
     let alive = true;
     const kills: (() => void)[] = [];
     import('./fx/vine-art.js').then((V) => { if (alive && footerRef.current) kills.push(V.footerVines(footerRef.current)); }).catch((e) => console.error(e));
@@ -53,7 +57,7 @@ export default function Research() {
         </div>
       </section>
 
-      <section id="papers" style={{ padding: `36px ${pad} clamp(96px, 11vw, 150px)`, scrollMarginTop: 84 }}>
+      <section id="papers" style={{ padding: `36px ${pad} clamp(64px, 7vw, 96px)`, scrollMarginTop: 84 }}>
         <div style={{ maxWidth: 1200, margin: '0 auto' }}>
           <div style={{ paddingBottom: 24, borderBottom: '1px solid #141414' }}>
             <h2 style={{ margin: 0, fontSize: 'clamp(30px, 3.4vw, 46px)', lineHeight: 1.05, fontWeight: 500, letterSpacing: '-0.03em' }}>Papers</h2>
@@ -74,6 +78,25 @@ export default function Research() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      <section id="blog" style={{ padding: `0 ${pad} clamp(96px, 11vw, 150px)`, scrollMarginTop: 64 }}>
+        <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+          <div style={{ paddingBottom: 24, borderBottom: '1px solid #141414' }}>
+            <h2 style={{ margin: 0, fontSize: 'clamp(30px, 3.4vw, 46px)', lineHeight: 1.05, fontWeight: 500, letterSpacing: '-0.03em' }}>Blog</h2>
+          </div>
+          {posts.map((p) => (
+            <Link key={p.slug} className="rs-post" to={`/blog/${p.slug}`}>
+              <div className="rs-cover"><img src={p.cover.src} alt="" loading="lazy" width={p.cover.width} height={p.cover.height} /></div>
+              <div>
+                <div className="rs-kick">{p.topic} · {p.date}</div>
+                <h3 className="rs-ttl">{p.title}</h3>
+                <p className="rs-dek">{p.dek}</p>
+                <span className="rs-read">Read the post<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" /></svg></span>
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 

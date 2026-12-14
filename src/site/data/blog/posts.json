@@ -1,0 +1,94 @@
+[
+  {
+    "slug": "first-principles-tfm-inference",
+    "title": "Hurdles in inference optimization for tabular foundation models.",
+    "description": "Like us, If you are also puzzled by the slowness of tabular foundation models then this blog is for you. We measure which hardware regime (compute-bound, memory-bound or overhead-bound) different table shapes fall into, and discuss which optimizations help in each regime using first principles.",
+    "dek": "Whether a tabular foundation model is held back by compute, memory bandwidth or launch overhead depends on the shape of the table. We measure where each shape lands on one GPU, and which optimizations help in each case.",
+    "topic": "Inference",
+    "date": "December 2026",
+    "minutes": 9,
+    "toc": [
+      {
+        "id": "a-forward-pass-of-tabicl",
+        "name": "A forward pass of TabICL"
+      },
+      {
+        "id": "we-measure-the-ceiling-of-the-gpu-first",
+        "name": "We measure the ceiling of the GPU first"
+      },
+      {
+        "id": "small-narrow-tables",
+        "name": "Small & Narrow tables"
+      },
+      {
+        "id": "wide-tables",
+        "name": "Wide Tables"
+      },
+      {
+        "id": "tall-tables",
+        "name": "Tall Tables"
+      },
+      {
+        "id": "how-rounding-off-values-effect-accuracy",
+        "name": "How rounding-off values effect accuracy?"
+      },
+      {
+        "id": "conclusion",
+        "name": "Conclusion"
+      }
+    ],
+    "cover": {
+      "src": "/blog-assets/covers/hurdles-cover.png",
+      "alt": "Illustration: a road of cars and buses shaped like tables of different sizes, waiting at traffic lights or moving.",
+      "width": 1600,
+      "height": 840
+    },
+    "source": {
+      "repo": "SWASTIC-7/2027",
+      "commit": "2b46e42",
+      "file": "_posts/2027-04-30-first-principles-tfm-inference.md"
+    }
+  },
+  {
+    "slug": "jungle-of-priors",
+    "title": "The Jungle of Priors in Tabular Foundation Models",
+    "description": "The post is for everyone who wants to make sense of synthetic data generators used to train tabular foundation models. Like us, if you are also struggling to compare and comprehend what goes into these prior generators, we hope that reading this will help you, just like writing it helped us get a sense of the Jungle.",
+    "dek": "Tabular foundation models learn from synthetic tables made by prior generators. A walk through the generators behind today’s models, whether the choice of prior matters, and why a common language for priors is still missing.",
+    "topic": "Priors",
+    "date": "December 2026",
+    "minutes": 20,
+    "toc": [
+      {
+        "id": "why-tfms-learn-from-synthetic-priors",
+        "name": "Why TFMs learn from synthetic priors"
+      },
+      {
+        "id": "inside-the-jungle-of-prior-generators",
+        "name": "Inside the jungle of prior generators"
+      },
+      {
+        "id": "does-the-prior-actually-matter",
+        "name": "Does the prior actually matter?"
+      },
+      {
+        "id": "why-python-code-is-the-bottleneck",
+        "name": "Why Python code is the bottleneck"
+      },
+      {
+        "id": "the-open-problem-a-common-language-for-priors",
+        "name": "The open problem: a common language for priors"
+      }
+    ],
+    "cover": {
+      "src": "/blog-assets/covers/jungle-cover.png",
+      "alt": "Illustration: a dense jungle of vines hung with round medallions, each showing a small chart of a different prior.",
+      "width": 1600,
+      "height": 840
+    },
+    "source": {
+      "repo": "kaustubh202/2027",
+      "commit": "f7f9fe3",
+      "file": "_posts/2027-04-30-jungle-of-priors.md"
+    }
+  }
+]

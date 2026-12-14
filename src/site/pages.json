@@ -7,7 +7,15 @@
     },
     "/research": {
       "title": "Research | Vallix Labs",
-      "description": "Papers from Vallix Labs and P² Lab, IIT Roorkee, on prior-data fitted networks, power-flow surrogates and bilinear MLPs."
+      "description": "Papers from Vallix Labs and P² Lab, IIT Roorkee, on prior-data fitted networks, power-flow surrogates and bilinear MLPs, and our blog on tabular foundation models."
+    },
+    "/blog/first-principles-tfm-inference": {
+      "title": "Hurdles in inference optimization for tabular foundation models | Vallix Labs",
+      "description": "Whether a tabular foundation model is held back by compute, memory bandwidth or launch overhead depends on the shape of the table. We measure where each shape lands on one GPU, and which optimizations help in each case."
+    },
+    "/blog/jungle-of-priors": {
+      "title": "The Jungle of Priors in Tabular Foundation Models | Vallix Labs",
+      "description": "Tabular foundation models learn from synthetic tables made by prior generators. A walk through the generators behind today’s models, whether the choice of prior matters, and why a common language for priors is still missing."
     },
     "/benchmarks": {
       "title": "Benchmarks | Vallix Labs",
