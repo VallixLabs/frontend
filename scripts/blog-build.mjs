@@ -39,8 +39,35 @@ const POSTS = [
     numberFigures: false },
 ];
 const DATE = 'December 2026';
-// The design's covers (Research.dc.html blog/*.png), kept in public/blog-assets/covers/, scaled to 1600 px.
+// The design's covers (Research.dc.html blog/*.png), kept in public/blog-assets/covers/, scaled to 1600 px. Smaller
+// copies are resampled from them here, so no page shows a cover shrunk by the browser (fine line art goes soft and dark):
+//   <name>-card@{1,2,3}x.png  the Research list's 4:3 frame (220 x 165 CSS px, the centre of the cover) at each pixel ratio
+//   <name>-{400,800,1200}.png  the whole cover at other widths (phones, the next-post card)
 const COVERS = join(ROOT, 'public/blog-assets/covers');
+const CARD = [220, 165], WIDTHS = [400, 800, 1200];
+const VARIANTS = `
+import sys
+from PIL import Image
+src, stem, cw, ch, widths = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), [int(x) for x in sys.argv[5].split(',')]
+im = Image.open(src).convert('RGB')
+for s in (1, 2, 3):
+    W, H = cw * s, ch * s
+    w = round(im.width * H / im.height)
+    r = im.resize((w, H), Image.LANCZOS)
+    x = (w - W) // 2
+    r.crop((x, 0, x + W, H)).save(f'{stem}-card@{s}x.png', optimize=True)
+for w in widths:
+    im.resize((w, round(im.height * w / im.width)), Image.LANCZOS).save(f'{stem}-{w}.png', optimize=True)
+`;
+function coverVariants(file) {
+  const stem = file.replace(/\.png$/, ''), base = '/blog-assets/covers/' + basename(stem);
+  execFileSync('python3', ['-c', VARIANTS, file, stem, String(CARD[0]), String(CARD[1]), WIDTHS.join(',')], { stdio: 'pipe' });
+  const [w] = imgSize(file);
+  return {
+    card: { src: `${base}-card@1x.png`, srcSet: [1, 2, 3].map((s) => `${base}-card@${s}x.png ${s}x`).join(', '), width: CARD[0], height: CARD[1] },
+    srcSet: [...WIDTHS.map((x) => `${base}-${x}.png ${x}w`), `${base}.png ${w}w`].join(', '),
+  };
+}
 
 /* ---------------- maths ---------------- */
 const adaptor = liteAdaptor();
@@ -250,7 +277,7 @@ function build(post) {
   const words = textOf(html.replace(/<div class="bl-refs">[\s\S]*$/, '')).split(/\s+/).filter(Boolean).length;
   writeFileSync(join(ROOT, 'src/site/data/blog', post.slug + '.html'), html);
   const [cw, ch] = imgSize(join(COVERS, post.cover));
-  const cover = { src: '/blog-assets/covers/' + post.cover, alt: post.coverAlt, width: cw, height: ch };
+  const cover = { src: '/blog-assets/covers/' + post.cover, alt: post.coverAlt, width: cw, height: ch, ...coverVariants(join(COVERS, post.cover)) };
   console.log(`${post.slug}: ${words} words, ${toc.length} sections, ${maths.length} formulas, ${order.length} references, ${fig} numbered figures`);
   return { slug: post.slug, title: fm.title, description: fm.description, dek: post.dek, topic: post.topic, date: DATE, minutes: Math.max(1, Math.round(words / 230)), toc, cover,
     source: { repo: post.repo, commit: execFileSync('git', ['-C', post.dir, 'rev-parse', '--short', 'HEAD']).toString().trim(), file: `_posts/${post.file}.md` } };

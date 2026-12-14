@@ -113,7 +113,7 @@ function PostPage({ post, next }: { post: Post; next: Post }) {
             <h1 className="bl-title">{post.title}</h1>
             <div className="bl-meta"><b>Vallix Labs</b><i /><span>{post.date}</span><i /><span>{post.minutes} min read</span></div>
           </div>
-          <figure className="bl-cover"><img src={post.cover.src} alt={post.cover.alt} width={post.cover.width} height={post.cover.height} /></figure>
+          <figure className="bl-cover"><img src={post.cover.src} srcSet={post.cover.srcSet} sizes="(max-width: 1060px) 100vw, 1060px" alt={post.cover.alt} width={post.cover.width} height={post.cover.height} /></figure>
         </section>
 
         <section className="bl-main">
@@ -133,7 +133,7 @@ function PostPage({ post, next }: { post: Post; next: Post }) {
             <div />
             <div>
               <Link className="bl-next" to={`/blog/${next.slug}`}>
-                <img src={next.cover.src} alt="" loading="lazy" width={next.cover.width} height={next.cover.height} />
+                <img src={next.cover.src} srcSet={next.cover.srcSet} sizes="(max-width: 560px) calc(100vw - 66px), 200px" alt="" loading="lazy" width={next.cover.width} height={next.cover.height} />
                 <div><div className="bl-next-lab">Next post</div><div className="bl-next-t">{next.title}</div></div>
               </Link>
               <div className="bl-end-in">

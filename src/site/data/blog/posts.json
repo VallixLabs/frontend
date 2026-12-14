@@ -41,7 +41,14 @@
       "src": "/blog-assets/covers/hurdles-cover.png",
       "alt": "Illustration: a road of cars and buses shaped like tables of different sizes, waiting at traffic lights or moving.",
       "width": 1600,
-      "height": 840
+      "height": 840,
+      "card": {
+        "src": "/blog-assets/covers/hurdles-cover-card@1x.png",
+        "srcSet": "/blog-assets/covers/hurdles-cover-card@1x.png 1x, /blog-assets/covers/hurdles-cover-card@2x.png 2x, /blog-assets/covers/hurdles-cover-card@3x.png 3x",
+        "width": 220,
+        "height": 165
+      },
+      "srcSet": "/blog-assets/covers/hurdles-cover-400.png 400w, /blog-assets/covers/hurdles-cover-800.png 800w, /blog-assets/covers/hurdles-cover-1200.png 1200w, /blog-assets/covers/hurdles-cover.png 1600w"
     },
     "source": {
       "repo": "SWASTIC-7/2027",
@@ -83,7 +90,14 @@
       "src": "/blog-assets/covers/jungle-cover.png",
       "alt": "Illustration: a dense jungle of vines hung with round medallions, each showing a small chart of a different prior.",
       "width": 1600,
-      "height": 840
+      "height": 840,
+      "card": {
+        "src": "/blog-assets/covers/jungle-cover-card@1x.png",
+        "srcSet": "/blog-assets/covers/jungle-cover-card@1x.png 1x, /blog-assets/covers/jungle-cover-card@2x.png 2x, /blog-assets/covers/jungle-cover-card@3x.png 3x",
+        "width": 220,
+        "height": 165
+      },
+      "srcSet": "/blog-assets/covers/jungle-cover-400.png 400w, /blog-assets/covers/jungle-cover-800.png 800w, /blog-assets/covers/jungle-cover-1200.png 1200w, /blog-assets/covers/jungle-cover.png 1600w"
     },
     "source": {
       "repo": "kaustubh202/2027",

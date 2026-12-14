@@ -69,7 +69,11 @@ export default function Research() {
               <li key={p.slug} className="vx-paper-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 220px) minmax(0, 1fr)', gap: 28, alignItems: 'center', padding: '28px 0', borderBottom: '1px solid #e0ded8' }}>
                 {/* the cover fills its frame (the papers' figures sit padded inside theirs) */}
                 <Link to={`/blog/${p.slug}`} tabIndex={-1} aria-hidden="true" className="vx-blog-fig" style={{ position: 'relative', display: 'block', width: '100%', aspectRatio: '4 / 3', background: '#efeee9', border: '1px solid #dfddd7', overflow: 'hidden' }}>
-                  <img src={p.cover.src} alt="" loading="lazy" decoding="async" width={p.cover.width} height={p.cover.height} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                  {/* pre-sized copies, shown 1:1: the 4:3 centre at 1x/2x/3x; on phones (full width) the whole cover */}
+                  <picture>
+                    <source media="(max-width: 600px)" srcSet={p.cover.srcSet} sizes="calc(100vw - 32px)" />
+                    <img src={p.cover.card.src} srcSet={p.cover.card.srcSet} alt="" loading="lazy" decoding="async" width={p.cover.card.width} height={p.cover.card.height} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                  </picture>
                 </Link>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
                   <Link to={`/blog/${p.slug}`} className="vx-paper-title" style={{ fontSize: 20, lineHeight: 1.35, fontWeight: 600, letterSpacing: '-0.01em', textWrap: 'pretty' }}>{p.title}</Link>
