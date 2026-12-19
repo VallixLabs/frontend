@@ -48,12 +48,12 @@ export type HistoryRow = { id: string; name: string; table: string; state: Run['
 
 /** One PDF page read by Anvayah as a table (POST /api/parse/pdf): `page` is 1-based; `header_rows` rows of the page
  * became the column names. */
-export type ParsedPdf = { filename: string; page: number; page_count: number; columns: string[]; rows: string[][]; header_rows: number; seconds: number };
+export type ParsedPdf = { filename: string; page: number; page_count: number; columns: string[]; rows: string[][]; header_rows: number; seconds: number; credits_left?: number | null };
 
 /** One cell of Anvayah's grid; row and column ends are inclusive (a header over two columns has col_end = col_start + 1). */
 export type LayoutCell = { row_start: number; row_end: number; col_start: number; col_end: number; text: string; is_column_header: boolean };
 /** One PDF page read by Anvayah, exactly as it laid the table out (POST /api/anvayah/parse): nothing flattened. */
-export type ParsedLayout = { filename: string; page: number; page_count: number; n_rows: number; n_cols: number; cells: LayoutCell[]; seconds: number };
+export type ParsedLayout = { filename: string; page: number; page_count: number; n_rows: number; n_cols: number; cells: LayoutCell[]; seconds: number; credits_left?: number | null };
 
 const json = <T,>(r: Response) => r.json() as Promise<T>;
 const pdfForm = (file: File, page: number) => {

@@ -36,7 +36,10 @@ export class UnauthorizedError extends ApiError {
 /** The API could not be reached at all (network down, backend or tunnel not answering). */
 export class UnreachableError extends Error {}
 
-export type Me = { email: string; name: string; picture: string | null };
+/** What the user can still spend on Anvayah. `unlimited` is the admin (no balance). Absent from an older backend. */
+export type Credits = { unlimited: boolean; balance: number | null; pdf_page_cost: number };
+
+export type Me = { email: string; name: string; picture: string | null; credits?: Credits };
 
 /**
  * Sign-in is a full-page navigation: the backend redirects to Google and back. The backend only returns to

@@ -119,6 +119,8 @@ export default function StudioPage() {
   const [me, setMe] = useState<Me | null>(null);
   const [gate, setGate] = useState<'checking' | 'ok' | 'unreachable'>('checking');
   const [attempt, setAttempt] = useState(0);
+  /** Read the user again, for the credits shown in the header (after a PDF page was paid for, or refused). */
+  const refreshMe = useCallback(() => { api.me().then(setMe).catch(() => { /* the next call will say what is wrong */ }); }, []);
   useEffect(() => {
     let alive = true;
     api.me()
@@ -161,7 +163,7 @@ export default function StudioPage() {
   const [drag, setDrag] = useState(false);
   /** which product's playground is open: Tvarita (predictions) or Anvayah (table structure from a PDF) */
   const [section, setSection] = useState<'tvarita' | 'anvayah'>('tvarita');
-  const anv = useAnvayah(explain);
+  const anv = useAnvayah(explain, refreshMe);
   const [now, setNow] = useState(() => Date.now());
   const files = useRef<Record<string, File | null>>({}); // the file chosen in each project (this session only)
   const pdfs = useRef<Record<string, PdfView | null>>({}); // the opened PDF of each project (this session only)
@@ -350,7 +352,9 @@ export default function StudioPage() {
       // a quick read still gets its moment, so the scan is seen starting from the raw file
       await new Promise((r) => setTimeout(r, Math.max(0, MIN_READ_MS - (performance.now() - t0))));
       if (g === genOf(id)) shown(id, t, true);
+      if (isPdf) refreshMe();
     } catch (e) {
+      if (cur.file?.ext === 'pdf') refreshMe();
       if (g !== genOf(id)) return;
       if (cur.file?.ext === 'pdf') { patch(id, { parse: 'failed', parseMsg: 'Anvayah couldn’t read this page. ' + explain(e) }); return; }
       const code = e instanceof TableReadError ? e.code : 'unreadable';
@@ -646,6 +650,16 @@ export default function StudioPage() {
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
             <span className="st-np-label">New project</span>
           </button>
+          {me?.credits && (
+            <span
+              className="st-credits"
+              title={me.credits.unlimited ? 'You have no credit limit.' : `Reading one PDF page costs ${me.credits.pdf_page_cost} credits.`}
+              style={{ fontSize: 14, fontWeight: 500, whiteSpace: 'nowrap', padding: '5px 12px', borderRadius: 999, border: '1px solid #e3e1dc', background: '#fff',
+                color: !me.credits.unlimited && (me.credits.balance ?? 0) < me.credits.pdf_page_cost ? '#a0522d' : '#2e5c36' }}
+            >
+              {me.credits.unlimited ? 'Unlimited credits' : `${me.credits.balance ?? 0} credits`}
+            </span>
+          )}
           <button type="button" onClick={signOut} className="st-textbtn" style={{ fontSize: 14, fontWeight: 500, textDecoration: 'none', whiteSpace: 'nowrap' }}>Sign out</button>
           <span title={me ? `${me.name ? me.name + ' · ' : ''}${me.email}` : undefined} style={{ display: 'grid', placeItems: 'center', width: 32, height: 32, borderRadius: '50%', background: '#2e5c36', color: '#f6f5f2' }}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><circle cx="8" cy="5.6" r="2.6" /><path d="M3.2 13.6c.6-2.4 2.5-3.8 4.8-3.8s4.2 1.4 4.8 3.8" /></svg>

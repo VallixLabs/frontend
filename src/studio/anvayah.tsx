@@ -48,7 +48,7 @@ const first = (): AState => ({ order: ['a1'], active: 'a1', seq: 1, proj: { a1: 
 const num = (n: number) => n.toLocaleString('en-US');
 const size = (b: number) => (b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB');
 
-export function useAnvayah(explain: (e: unknown) => string) {
+export function useAnvayah(explain: (e: unknown) => string, onPaid?: () => void) {
   const [S, setS] = useState<AState>(first);
   const files = useRef<Record<string, File | null>>({});     // the PDF chosen in each project (this session only)
   const pdfs = useRef<Record<string, PdfView | null>>({});   // its opened document, for drawing pages
@@ -117,7 +117,9 @@ export function useAnvayah(explain: (e: unknown) => string) {
       const layout = await studioApi.parseLayout(f, page);
       await new Promise((r) => setTimeout(r, Math.max(0, MIN_READ_MS - (performance.now() - t0))));
       if (g === genOf(id)) patch(id, { parse: 'done', layout, reveal: true });
+      onPaid?.();
     } catch (e) {
+      onPaid?.();
       if (g === genOf(id)) patch(id, { parse: 'failed', parseMsg: 'Anvayah couldn’t read this page. ' + explain(e) });
     }
   };

@@ -22,7 +22,7 @@ type Mode = 'signin' | 'signup';
 type AuthProblem = 'denied' | 'failed' | 'error' | 'expired';
 
 const PROBLEM_TEXT: Record<AuthProblem, string> = {
-  denied: 'That Google account is not on the invite list. Ask us for access, or sign in with the account we invited.',
+  denied: 'That Google account does not have access yet. We have sent your request to our team, and you will get an email as soon as you are in.',
   failed: 'Sign-in did not complete (it may have taken too long or been cancelled). Please try again.',
   error: 'Sign-in failed on our side. Please try again in a minute.',
   expired: 'Your session ended. Sign in again to continue.',
